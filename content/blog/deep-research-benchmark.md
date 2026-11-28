@@ -2,9 +2,9 @@
 templateKey: BlogPost
 title: "Deep-Research Skills vs. Swarm: Two Blind Benchmarks"
 date: 2026-11-28T00:00:00.000Z
-lastModified: 2026-11-28T23:54:49.553Z
+lastModified: 2026-11-28T23:59:47.147Z
 featuredPost: false
-description: In short, parallel researchers are not enough. The setup with a default verifier won.
+description: In short, parallel researchers are not enough. Depth and a default verifier made the difference.
 tags:
   - AI
   - agent
@@ -12,25 +12,25 @@ tags:
   - research
 ---
 
-Today I ran two blind benchmarks comparing multi-agent research setups. The main finding is simple: the active ingredient is verification, not parallelism. Every setup I tested runs researchers in parallel, yet Antigravity's built-in `/swarm` beat both Anthropic's and Google's `deep-research` skills. Even on the exact same model (Gemini 4 Neon), `/swarm` finished first and Google's skill finished last. `/swarm` includes a dedicated verifier by default, and neither skill does.
+Today I ran two blind benchmarks comparing multi-agent research setups. The main finding is that depth and independent verification beat parallelism alone. Every setup I tested runs parallel researchers, yet Antigravity's built-in `/swarm` beat both Anthropic's and Google's `deep-research` skills. The cleanest evidence came from Benchmark 2: with both arms on Gemini 4 Neon, `/swarm` ranked first and Google's skill ranked last. `/swarm` runs a dedicated verifier by default, and neither skill does.
 
 ## The Three Setups
 
-- **Anthropic `deep-research`**: A claude.ai-synced skill in Claude Code, not in the public `anthropics/skills` repository. It is about 23 KB across `SKILL.md`, `researcher.md`, and `report-writer.md`. The coordinator never researches. It splits the question, runs parallel researchers, and has each write structured notes to files (Takeaway, Cited Findings, Inferences, Gaps). It allows one extra research round at most, then passes the notes to a separate report-writer subagent.
-- **Google `deep-research`**: Published on 2026-11-27 in `google-gemini/demolab` under Apache-2.0. It is a 2.2 KB, five-step `SKILL.md`. The lead splits the question into 3 to 5 sub-questions and launches parallel `research` subagents, each running 8 to 12 searches. It asks for primary sources and exact quotes for key numbers, and it cancels stalled workers. It spawns a verification subagent only "for high-stakes or data-heavy reports". The lead writes the report itself.
-- **Antigravity `/swarm`**: Built into the `agy` CLI and labeled "(Preview & Quota Heavy)". It is manual-only and starts only when you type `/swarm`. The coordinator is told "Do not do the work". Workers are full agents in separate conversations collaborating on a shared message board, with one verifier per 2 to 4 workers by default, plus an optional stall monitor and narrator.
+- **Anthropic `deep-research`**: A claude.ai-synced skill in Claude Code, not in the public `anthropics/skills` repo. It is about 23 KB across `SKILL.md`, `researcher.md`, and `report-writer.md`. The coordinator never researches. It splits the question, runs parallel researchers writing structured notes (Takeaway, Cited Findings, Inferences, Gaps), allows one extra round at most, and hands the notes to a separate report-writer subagent.
+- **Google `deep-research`**: Published on 2026-11-27 in `google-gemini/demolab` under Apache-2.0. It is a 2.2 KB, five-step `SKILL.md`. The lead splits the question into 3 to 5 sub-questions and launches parallel `research` subagents, each capped at 8 to 12 web searches or tool steps. It asks for primary sources and exact quotes for key numbers, cancels stalled workers, spawns a verifier only "for high-stakes or data-heavy reports", and writes the report itself.
+- **Antigravity `/swarm`**: Built into the `agy` CLI and labeled "(Preview & Quota Heavy)". It starts only when you type `/swarm`. The coordinator is told "Do not do the work". Workers are full agents in separate conversations sharing a message board, with one verifier per 2 to 4 workers by default, plus a stall monitor and narrator when available (this run had a monitor and no narrator).
 
 ## Method
 
-In both benchmarks, every arm got the same prompt, except for which skill or `/swarm` to use and a note that the run was headless. All arms started together using headless CLIs (`claude -p` and `agy -p`).
+In both benchmarks, every arm got the same prompt, except for which skill or `/swarm` to use and a headless note. The `/swarm` arm also had one extra instruction: keep the swarm going until the report is written, and do not end the turn early. All arms started together via headless CLIs (`claude -p` and `agy -p`). In Benchmark 2, I stopped and restarted the first attempt after catching a prompt mistake that banned my existing skills for a false reason.
 
-Two blind judges scored the reports independently with randomized labels: Claude Fable 5.2 and Gemini 4 Neon, both at high effort. They used one weighted rubric: accuracy (30%), answering the decision question (20%), coverage (20%), citation quality (15%), readability (10%), and honesty about gaps (5%). Each judge spot-checked key claims against primary sources and my locally installed tools.
+Two blind judges scored the reports independently with randomized labels: Claude Fable 5.2 and Gemini 4 Neon, both at high effort. Rubric weights were accuracy (30%), answering the decision question (20%), coverage (20%), citation quality (15%), readability (10%), and honesty about gaps (5%). Each judge spot-checked key claims against primary sources and my locally installed tools.
 
-I planned a third neutral judge from the GPT model family, but I had no API credits. Even so, the bias check looked clean. In Benchmark 1, the Gemini judge still preferred the Anthropic-skill report. In Benchmark 2, Gemini ranked one Neon-written report last, and Fable ranked the other Neon-written report first.
+I planned a single neutral judge from the GPT family, but had no API credits. Fable and Gemini replaced it so any model-family bias would point in opposite directions. The results do not fit a family-bias pattern: in Benchmark 1 Gemini preferred the Anthropic-skill report, and in Benchmark 2 Gemini ranked one Neon-written report last while Fable ranked the other first.
 
 ## Benchmark 1: Anthropic Skill vs. Google Skill
 
-First, I ran both skills on the same model and harness: Claude Opus 5.5 (effort high) in Claude Code. The prompt asked how Claude Code, Codex CLI, Antigravity, and pi support Agent Skills.
+Both skills ran on Claude Opus 5.5 (effort high) in Claude Code, answering how Claude Code, Codex CLI, Antigravity, and pi support Agent Skills.
 
 | | Anthropic skill | Google skill |
 |---|---|---|
@@ -40,13 +40,13 @@ First, I ran both skills on the same model and harness: Claude Opus 5.5 (effort 
 | Cost | $7.64 | $1.96 |
 | Workers | 5 researchers + writer | 4 subagents |
 
-Google's skill is fast, cheap, and easier to scan. Both judges rated its report more readable than Anthropic's.
+Google's skill is fast, cheap, and easier to read. Both judges rated its report more readable than Anthropic's.
 
-But it missed the decisive fact. It stopped at an outdated docs page and claimed the Antigravity app reads user skills only from `~/.gemini/config/skills`. The Anthropic run's researchers found a changelog entry from the day before showing the app now also reads `~/.agents/skills`. Readability does not save a stale answer.
+But it missed the decisive fact. It stopped at an outdated docs page and claimed the Antigravity app reads user skills only from `~/.gemini/config/skills`. The Anthropic researchers went deeper, found a changelog entry from the day before, and saw that the app now also reads `~/.agents/skills`. Readability does not save a stale answer.
 
 ## Benchmark 2: Deep-Research Skills vs. `/swarm`
 
-For the second benchmark, I asked whether BrowserOS could replace my browser skills. I ran three arms in parallel: `/swarm` with a plain request, Claude Code with Anthropic's skill, and `agy` with Google's skill.
+For the second benchmark, I asked whether BrowserOS could replace my browser skills.
 
 | Arm | Fable 5.2 | Gemini 4 Neon | Time |
 |---|---|---|---|
@@ -54,28 +54,28 @@ For the second benchmark, I asked whether BrowserOS could replace my browser ski
 | Claude Opus 5.5 + Anthropic skill | 3.93 (2nd) | 3.85 (2nd) | 11.2 min ($7.15) |
 | `agy` + Gemini 4 Neon (high) + Google skill | 3.63 (3rd) | 2.90 (3rd) | 8.2 min |
 
-Both judges gave the same full ranking. All three reports reached the same recommendation, so accuracy decided the order.
+Both judges gave the same ranking. All three reports reached the same recommendation, so mostly accuracy decided the order, alongside coverage and actionability.
 
-Why did `/swarm` win? Its verifier wrote an independent fact-check, reconciled contradictions between the workers' notes, and listed corrections the writer had to apply. Two of those corrections caught exact mistakes in the Google-skill report: one tool was not in the default tool list, and one bug was reported only on Windows. Because `/swarm` and the Google-skill arm ran on the same model (Gemini 4 Neon), that gap comes from the workflow, not the model.
+Why did `/swarm` win? Its verifier wrote an independent fact-check, reconciled contradictions between worker notes, and listed corrections for the writer. Two of its corrections fixed the same mistakes the Google-skill report made: one tool is not in the default tool list, and one bug was reported only on Windows. Because `/swarm` and the Google-skill arm ran on the same model (Gemini 4 Neon), that gap comes from the workflow, not the model.
 
-The Anthropic report's main mistake was local. It assumed my other agents lacked those skills and told me to symlink them. It never checked my local config, where all four agents already share `~/.agents/skills`. The swarm report was the only one that got my full local setup right.
+The Anthropic report's main mistake was local. It checked the wrong layer: it looked at the symlink folder (`~/.gemini/config/skills/`), missed the config pointing Antigravity at `~/.agents/skills`, missed that Codex and pi load `~/.agents/skills` on their own, and told me to symlink skills my agents already load. The swarm report was the only one that got my full local setup right.
 
-Both skills share the same gap: neither verifies by default. Google's verifier runs only for "high-stakes" reports. Anthropic's writer drops unsourced claims, but it never checks whether the sourced claims are true.
+Both skills share one gap: neither runs an independent verifier by default. Google's verifier runs only for "high-stakes" reports. Anthropic's researchers vet their own sources and the writer drops unsourced claims, but nobody checks the sourced claims a second time.
 
-One cost caveat: `agy`'s run summary seems to count only the main conversation, so the swarm's real quota use is unknown.
+One cost note: `agy`'s run summary seems to count only the main conversation, so the swarm's real quota use is unknown.
 
 ## The 27-Minute Swarm Stall
 
-Headless `/swarm` had a real hang. Under `agy -p`, a worker ran a background command ending in `timeout 8 claude mcp list`. That process tried to read the terminal, got paused by the OS (state `T`), and never exited despite the timeout. Because `agy -p` waits for background tasks, the run sat idle for 27 minutes after the report was already done.
+Headless `/swarm` had a real hang. Under `agy -p`, a worker ran a background command ending in `timeout 8 claude mcp list`. That process got paused by the OS (state `T`), most likely because it touched the terminal from the background, and never exited despite the timeout. Because `agy -p` waits for background tasks, the run did not recover on its own. It sat idle for 27 minutes after the report was done, until I resumed and terminated the paused process by hand.
 
-The swarm's monitor did not help. It only watches board-level stalls: "every live member ... is `waiting` or `stopped`, and the job is not finished." Here, the job was finished, and a paused OS process is invisible from the board. The monitor is also not allowed to step in ("Never do the work").
+The swarm's monitor did not help. It only watches board-level stalls: "every live member ... is `waiting` or `stopped`, and the job is not finished." Here, the job was finished, and a paused OS process is invisible from the board. The monitor is also forbidden from acting ("Never do the work").
 
-The fix is simple: pass a print timeout (`--print-timeout`) when running headless swarms.
+A practical guard is passing a print timeout (`--print-timeout`) on headless swarms. It does not fix the cause, but it caps the wait and exits with code 3 while the finished report is already on disk.
 
 ## Caveats and What I Use Now
 
-A few limits apply. This is one question per benchmark, the judges are LLMs, and the target software in the second prompt was never run locally, so claims were checked against its source code and issues.
+Several limits apply. Each benchmark tested one question and each arm ran once, so run-to-run variance is unknown. Only two LLM judges scored the reports, and the target software in Benchmark 2 was never run locally, so claims were checked against its source code and issues. The `/swarm` vs. Anthropic comparison also mixes model and harness (Gemini 4 Neon on `agy` vs. Claude Opus 5.5 on Claude Code). Finally, `/swarm` was the slowest arm, and its quota use is unknown.
 
-Still, the pattern is clear enough to act on. My setup now: Anthropic's skill in Claude Code, `/swarm` in `agy` for research that matters, and no Google skill, which came last in both benchmarks.
+Even with those limits, the results are practical enough for my own setup. Right now I use Anthropic's skill in Claude Code, `/swarm` in `agy` for research that matters, and no Google skill, which ranked last in both benchmarks.
 
-Lesson learned: parallel researchers give you more notes, not more accuracy. Put a verifier in the loop by default.
+Lesson learned: parallel researchers alone are not enough. Depth helps, and putting an independent verifier in the loop by default helps even more.
