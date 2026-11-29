@@ -2,9 +2,9 @@
 templateKey: BlogPost
 title: "Deep-Research Skills vs. Swarm: Two Blind Benchmarks"
 date: 2026-11-28T00:00:00.000Z
-lastModified: 2026-11-29T10:28:19.903Z
+lastModified: 2026-11-29T10:33:40.305Z
 featuredPost: false
-description: In short, /swarm won, and I mostly gave up on both deep-research skills.
+description: Swarm won, and in the end I gave up both deep-research skills, because general orchestration actually works better than a research skill.
 tags:
   - AI
   - agent
@@ -70,4 +70,4 @@ In the end, I gave up both deep-research skills. I still keep the Anthropic one,
 
 The fuzziness in the research skill gives the agent chances to be lazy, making it go after seemingly reliable results instead of forcing it to truly verify the result. Swarm has verifiers and they will verify. There is no chance for it to skip the work, and the message board helps with mutual supervision. Overall, this makes it easier to find the problem. Additionally, in the second benchmark, the swarm's verifier caught two false claims from the report of the Google skill. Among them, one said `setViewport` is a default tool (it is not), and the other said issue `#3956` is an active blocker (but it is Windows only).
 
-So general orchestration actually works better than a research skill. I think multi-agent collaboration like swarm is the most important thing for doing research.
+So general orchestration actually works better than a research skill. I think multi-agent collaboration and orchestration like swarm is the most important thing for doing research.
