@@ -2,85 +2,53 @@
 templateKey: BlogPost
 title: "Deep-Research Skills vs. Swarm: Two Blind Benchmarks"
 date: 2026-11-28T00:00:00.000Z
-lastModified: 2026-11-29T10:44:40.587Z
+lastModified: 2026-11-29T11:26:15.515Z
 featuredPost: false
-description: Swarm won, and in the end I gave up both deep-research skills, because general orchestration actually works better than a research skill.
+description: In two blind benchmarks, Antigravity's /swarm with a plain request ranked first over both Anthropic's and Google's deep-research skills.
 tags:
   - AI
   - agent
   - benchmark
   - research
 ---
-I saw on X that Google had just added a deep-research skill to its demolab repo. I already had Anthropic's deep-research skill in Claude Code, so I asked my agent whether I should install Google's one too. Then I asked whether I should pick one of the two and use it for all four of my agents, which are Claude Code, Codex, agy and pi.
 
-The agent read both skills. In Anthropic's skill, the lead never does the research by itself, the researchers write their notes to files, and a separate subagent writes the report. Google's skill is one short file that works in any agent. The agent predicted that Anthropic's skill would give the better report, but it was only moderately confident, because nobody had compared the two. So I asked it to run a quick blind benchmark.
+In two blind benchmarks, Antigravity's `/swarm` with a plain request ranked first with both judges, beating both Anthropic's and Google's `deep-research` skills, including Google's on the exact same model.
 
-| | Anthropic `deep-research` | Google `deep-research` |
-|---|---|---|
-| Where | Claude Code, synced from claude.ai | [`google-gemini/demolab`](https://github.com/google-gemini/demolab/tree/main/skills/deep-research), added 2026-11-27 |
-| Size | ~23 KB, 3 files | 2.2 KB, 5 steps |
+I saw on X that Google added a `deep-research` skill to `google-gemini/demolab` (2026-11-27). I already had Anthropic's in Claude Code, so I compared both skills first and added `agy`'s `/swarm` in round 2. Every arm got the same prompt (plus one line telling `/swarm` to keep going until the final report was written), and two blind judges scored the randomized reports, Claude Fable 5.2 and Gemini 4 Neon at high effort.
 
-## Benchmark 1: Anthropic vs. Google, Both on Claude Opus 5.5
+## Round 1: Anthropic Skill vs. Google Skill
 
-**Question:** How do Claude Code, Codex CLI, Antigravity and pi support Agent Skills, and what matters for sharing one skill set across all four?
+First, I ran both skills on Claude Opus 5.5 in Claude Code, asking how Claude Code, Codex CLI, Antigravity, and pi support Agent Skills. Anthropic passes parallel researchers' notes to a separate writer, while Google has the lead write from parallel subagents.
 
-Both skills ran in Claude Code on Opus 5.5 at high effort, with the same prompt, and they were started at the same time. The judge was supposed to be GPT-6.1 Sol alone, but my OpenAI account had no credits left. So I used two judges instead, Claude Fable 5.2 and Gemini 4 Neon, both at high effort. I took one from each vendor to avoid bias. Each report got a random label, so the judges did not know which skill wrote it.
+| Arm (Claude Opus 5.5, high) | Fable 5.2 | Gemini 4 Neon | Time | Cost |
+|---|---|---|---|---|
+| Anthropic skill | 4.45 (1st) | 4.60 (1st) | 10.6 min | $7.64 |
+| Google skill | 3.83 (2nd) | 3.65 (2nd) | 3.7 min | $1.96 |
 
-- Rubric: accuracy 30%, answering the decision question 20%, coverage 20%, citations 15%, readability 10%, honesty about gaps 5%
+Anthropic won clearly (4.45 vs. 3.83 from Fable, 4.60 vs. 3.65 from Gemini). Google was faster (3.7 vs. 10.6 min), cheaper ($1.96 vs. $7.64), and easier to read, but stopped at an outdated docs page saying the Antigravity desktop app reads user skills only from `~/.gemini/config/skills`. Anthropic checked the changelog and found App v2.36.0 (2026-11-27) and `agy` v1.5.16 (2026-11-24) also read `~/.agents/skills`.
 
-| | Anthropic skill | Google skill |
-|---|---|---|
-| Fable 5.2 | 4.45 | 3.83 |
-| Gemini 4 Neon | 4.60 | 3.65 |
-| Time | 10.6 min | 3.7 min |
-| Cost | $7.64 | $1.96 |
+## Round 2: Adding `/swarm`
 
-Anthropic's skill won with both judges by a clear margin. Google's skill was about 3 times faster and 4 times cheaper, and both judges found its report easier to read. But it got wrong the fact that mattered most for my question. It said the Antigravity desktop app reads user skills only from `~/.gemini/config/skills`. Its researchers stopped at an outdated docs page. Anthropic's researchers found the changelog, which says agy 1.5.16 (2026-11-24) and the app 2.36.0 (2026-11-27) also read `~/.agents/skills`, the folder I share across all four agents.
-
-The limit of this benchmark is that it was one question on Opus only. It says nothing about how Google's skill works on Gemini in agy, which is what Google tuned it for. So my plan became a split. I would keep Anthropic's skill in Claude Code and install Google's skill for agy, Codex and pi.
-
-## Benchmark 2: Adding `/swarm`
-
-Then I remembered that agy has `/swarm` built in. With swarm, a coordinator hands the work to workers, and the workers talk to each other on a shared message board. I asked the agent whether the skill can be combined with swarm, and what the difference is if I just use swarm with a plain request. After reading the files, the agent said I should not stack them, because both want to be the coordinator and the cost multiplies. It also said the skill alone fits better for an ordinary research question, and swarm is for long, hands-on jobs.
-
-| | Deep-research skill | `/swarm` + plain request |
-|---|---|---|
-| Research method | Built into the skill | None, only the coordinator's brief |
-| Checking | Google: separate verifier only "for high-stakes or data-heavy reports". Anthropic: writer drops unsourced claims | 1 verifier per 2–4 workers by default |
-| Cost | Lighter | Labeled "(Preview & Quota Heavy)" |
-
-I wanted to see the result instead of trusting a prediction, so I ran three arms. The first was Opus with Anthropic's skill in Claude Code. The second was agy with Gemini 4 Neon and Google's skill, which is its home turf this time. The third was agy with Neon and `/swarm` plus a plain request. I used the same two judges, and the reports were labeled A, B and C at random.
-
-**Question:** Can BrowserOS replace my `browser` and `google-search` skills?
+Next, I added `agy`'s `/swarm` (workers on a shared message board with a default verifier) using a plain request, and moved Google's skill onto `agy` with Gemini 4 Neon. The question was whether BrowserOS could replace my `browser` and `google-search` skills.
 
 | Arm | Fable 5.2 | Gemini 4 Neon | Time |
 |---|---|---|---|
-| `agy` + Gemini 4 Neon (high) + `/swarm` | 4.35 (1st) | 4.30 (1st) | 19.6 min, plus 27 min stuck |
-| Claude Opus 5.5 + Anthropic skill | 3.93 (2nd) | 3.85 (2nd) | 11.2 min, $7.15 |
+| `agy` + Gemini 4 Neon (high) + `/swarm` | 4.35 (1st) | 4.30 (1st) | 19.6 min (+27 min hung) |
+| Claude Opus 5.5 (high) + Anthropic skill | 3.93 (2nd) | 3.85 (2nd) | 11.2 min ($7.15) |
 | `agy` + Gemini 4 Neon (high) + Google skill | 3.63 (3rd) | 2.90 (3rd) | 8.2 min |
 
-Swarm ranked first with both judges, and the two judges gave the same full ranking. Google's skill came last again, and this time it ran on Gemini in agy. I also checked for bias. The Gemini judge put one of the two Neon reports last, and the Fable judge put a Neon report first.
+Both judges gave the same ranking, putting `/swarm` first (4.35 and 4.30), Anthropic second (3.93 and 3.85), and Google last again (3.63 and 2.90). Bias does not explain it, because the Gemini judge ranked one Neon-written report last (2.90) and Fable ranked the other first (4.35).
 
-Is it the model? No, because swarm and Google's skill both ran on Neon, so the gap comes from the process. The swarm's verifier wrote a note that sorted out the contradictions between the workers' notes and listed the corrections the report writer must apply. Two of them were exactly the two claims the Google report got wrong, as the table below shows. The verifier never saw the Google report. It only checked the notes of its own workers.
+All three gave the same recommendation, so accuracy decided the scores. On Gemini 4 Neon, `/swarm`'s default verifier made the difference, while Google's skill verifies only high-stakes reports and skipped it. `/swarm`'s verifier never saw Google's report. It reconciled its own workers' notes and listed corrections for the writer, and two of those were the exact claims Google got wrong (`setViewport` is not in the default tool list, and issue `#3956` was reported only on Windows).
 
-| Report | Claimed | Actually |
-|---|---|---|
-| Google skill | `setViewport` is one of the default tools | Not in the default tool list |
-| Google skill | Issue `#3956` is an active blocker for Claude Code | Reported only on Windows |
-| Anthropic skill | My other agents don't load my skills, so symlink them | All four agents already load `~/.agents/skills` |
+That only explains the same-model pair. Anthropic's skill has no verifier either, and won round 1 by digging deeper. Here, it told me to symlink skills that all four of my agents already load from `~/.agents/skills`, while `/swarm` got my setup right.
 
-Neither skill had that second check. Google's skill adds a separate verifier only for "high-stakes or data-heavy" reports, and here its lead checked the gaps by itself. Anthropic's writer drops the claims that have no source, but nobody re-checks the claims that have one. Anthropic's main mistake was about my own machine. It told me to symlink my skills into agy, Codex and pi, but all four agents already load `~/.agents/skills`. Only the swarm's report got my setup right.
+## Swarm's Cost
 
-## What Swarm Cost
+`/swarm` was the slowest arm at 19.6 minutes (vs. 8.2 and 11.2), and its quota cost is unknown because `agy` seems to count only the main conversation. It also hung headless. After the report finished, a worker's background process got paused and `agy -p` waited 27 minutes until the stuck process was stopped by hand. `--print-timeout` caps how long `agy -p` waits, guarding against the hang without fixing its cause.
 
-Swarm was also the slowest. It took 19.6 minutes, while the others took 8 to 11 minutes. Its quota cost is unknown, because the usage numbers from agy seem to count only the main conversation, which gave 134.9k tokens for swarm and 134.6k for Google's skill. What is worse, it hung. The report was done at 16:06 but `agy -p` did not exit, so I asked the agent what was going on. A worker had started a background command ending in `timeout 8 claude mcp list`. The system paused that `claude` process, the paused process ignored the stop signal from `timeout`, and `agy -p` waits for every background task before it exits. It sat there for 27 minutes until the agent resumed that process and killed it by hand.
+## What I Use Now
 
-I asked why swarm's monitor did not catch it. The monitor only watches the status of the members on the message board, and it does not watch system processes. The job was also already finished, so by the monitor's own definition nothing had stalled. For headless runs, `--print-timeout` caps how long `agy -p` waits. This guards against the hang, but it does not fix the cause.
+These benchmarks are small, with one question per round, one run per arm, and two LLM judges.
 
-## What I Kept
-
-There are some caveats. Each benchmark had one question, each arm ran once, and the judges were two LLMs. The swarm prompt had one extra line that told it to keep going until the final report was written. BrowserOS itself never ran, and the judges checked the claims against its source and issues. The verifier only explains the gap between the two arms on the same model, because Anthropic's skill has no verifier either, and it won the first benchmark by digging deeper.
-
-In the end, I gave up both deep-research skills. I still keep the Anthropic one, but only because I am too lazy to turn it off, and I don't use it anyway.
-
-So general orchestration actually works better than a research skill. I think multi-agent collaboration and orchestration like swarm is the most important thing for doing research.
+Still, I gave up both deep-research skills. I keep Anthropic's switched on only because I am too lazy to turn it off, and I do not use it anyway. For research, multi-agent collaboration and orchestration like `/swarm` matters more than a dedicated research skill.
