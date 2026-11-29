@@ -2,7 +2,7 @@
 templateKey: BlogPost
 title: "Deep-Research Skills vs. Swarm: Two Blind Benchmarks"
 date: 2026-11-28T00:00:00.000Z
-lastModified: 2026-11-29T04:20:55.817Z
+lastModified: 2026-11-29T10:28:19.903Z
 featuredPost: false
 description: In short, /swarm won, and I mostly gave up on both deep-research skills.
 tags:
@@ -11,7 +11,7 @@ tags:
   - benchmark
   - research
 ---
-I saw on X that Google had just released a deep-research skill. I've been doing research recently, so I was very interested. But then I remembered I had also installed a similar deep research skill from Anthropic in Claude Code, and I wanted to compare the two to see which was better, so I had an agent start a benchmark. First, I used Opus as the base and loaded the two skills separately. The result was that Anthropic's skill performed better. Then I thought, maybe it's because Anthropic's skill is optimized for Claude Code. If I put Google's skill in agy, would it perform better? Going further, agy already has swarm—what is the essential difference between this research skill and multiple subagents? So I started a new round of benchmarking, this time with 3 runs. In the end, swarm won, but it also took the longest.
+I saw on X that Google had just released a deep-research skill, and since I have been doing research recently, I was very interested in it. I had also installed a similar deep-research skill from Anthropic in Claude Code, and I wanted to know which one is better, so I asked an agent to start a benchmark.
 
 ## What I Compared
 
@@ -22,9 +22,10 @@ I saw on X that Google had just released a deep-research skill. I've been doing 
 | Default check | Writer drops unsourced claims | Verifier only "for high-stakes or data-heavy reports" | 1 verifier per 2–4 workers |
 
 - Same prompt for every arm, all started at once (`claude -p`, `agy -p`)
-- Two blind judges: Claude Fable 5.2 and Gemini 4 Neon, high effort, reports labeled at random
-- Rubric: accuracy 30%, answering the decision question 20%, coverage 20%, citations 15%, readability 10%, honesty about gaps 5%
 - One question per benchmark, one run per arm
+- Judges at high effort, rubric: accuracy 30%, answering the decision question 20%, coverage 20%, citations 15%, readability 10%, honesty about gaps 5%
+
+There are two judges in total, to avoid bias. One judge is Claude Fable 5.2 and another one is Gemini 4 Neon. Besides, each report has a random ID, so judges don't know which is which. I don't trust GPT, it is falling far behind, so having it as a judge or not doesn't matter to me.
 
 ## Benchmark 1: Anthropic vs. Google, Both on Claude Opus 5.5
 
@@ -41,9 +42,11 @@ I saw on X that Google had just released a deep-research skill. I've been doing 
 |---|---|---|
 | Google skill | Antigravity reads user skills only from `~/.gemini/config/skills` | It also reads `~/.agents/skills`, per a changelog entry from the day before (found by Anthropic's researchers) |
 
-My first reaction was that Gemini's skill was too rudimentary, which made the agent slack off. Accuracy matters more; being fast but wrong will make all the subsequent research waste away on a flawed foundation, and the time ultimately wasted will be far greater.
+My first reaction is that the Gemini skill is way too simple, leading to the agent being lazy. Anthropic is much better on this skill. Accuracy is much more important. Making it fast but wrong can waste time on a wrong basis, leading to a much worse waste of time.
 
 ## Benchmark 2: Adding `/swarm`
+
+After the first benchmark, I thought maybe the Anthropic skill won because it is optimized for Claude Code, so would the Google skill do better in `agy`? Besides, `agy` already has swarm, so what is the real difference between a research skill and multiple subagents? To find out, I started a second benchmark, this time with 3 arms.
 
 **Question:** Can BrowserOS replace my browser skills?
 
@@ -55,14 +58,16 @@ My first reaction was that Gemini's skill was too rudimentary, which made the ag
 
 | Report | Claimed | Actually |
 |---|---|---|
-| Google skill | `setViewport` is one of the default tools | Not in the default tool list (caught by the swarm's verifier) |
-| Google skill | Issue `#3956` is an active blocker for Claude Code | Reported only on Windows (caught by the swarm's verifier) |
+| Google skill | `setViewport` is one of the default tools | Not in the default tool list |
+| Google skill | Issue `#3956` is an active blocker for Claude Code | Reported only on Windows |
 | Anthropic skill | My other agents don't load my skills, so symlink them | All four agents already load `~/.agents/skills` |
 
-The vague wording of the research skill gave the agent room to slack off: it pursued looking credible rather than actually verifying. Swarm has a verifier that does verify, leaving no room for slacking off; the message board also lets agents supervise one another, making problems easier to find.
-
-I suspect it may be that the ossified wording of Anthropic's skill actually caused the model's performance to degrade, which shows that this skill is very rigid.
+I feel like the result is very sensible, matching my expectation. Lacking the BrowserOS run makes it even better for revealing the true benefit of the skill. If we ran it, it would be testing for the other capabilities, which would make the benchmark less accurate.
 
 ## What I Kept
 
-I've basically given up on both deep-research skills; I kept Claude's only because I'm too lazy to turn it off, and I don't use it anyway. General orchestration capability actually works better; I think multi-agent collaborative orchestration like swarm is what matters most for doing research.
+In the end, I gave up both deep-research skills. I still keep the Anthropic one, but only because I am too lazy to turn it off, and I don't use it anyway.
+
+The fuzziness in the research skill gives the agent chances to be lazy, making it go after seemingly reliable results instead of forcing it to truly verify the result. Swarm has verifiers and they will verify. There is no chance for it to skip the work, and the message board helps with mutual supervision. Overall, this makes it easier to find the problem. Additionally, in the second benchmark, the swarm's verifier caught two false claims from the report of the Google skill. Among them, one said `setViewport` is a default tool (it is not), and the other said issue `#3956` is an active blocker (but it is Windows only).
+
+So general orchestration actually works better than a research skill. I think multi-agent collaboration like swarm is the most important thing for doing research.
