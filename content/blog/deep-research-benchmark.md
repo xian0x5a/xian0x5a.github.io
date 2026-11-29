@@ -2,7 +2,7 @@
 templateKey: BlogPost
 title: "Deep-Research Skills vs. Swarm: Two Blind Benchmarks"
 date: 2026-11-28T00:00:00.000Z
-lastModified: 2026-11-29T20:12:40.844Z
+lastModified: 2026-11-29T20:38:13.571Z
 featuredPost: false
 description: In two blind benchmarks, Antigravity's /swarm with a plain request ranked first over both Anthropic's and Google's deep-research skills.
 tags:
@@ -51,4 +51,4 @@ That only explains the same-model pair. Anthropic's skill has no verifier either
 
 These benchmarks are small, with one question per round, one run per setup, and two LLM judges.
 
-Still, I gave up both deep-research skills. I keep Anthropic's switched on only because I am too lazy to turn it off, and I do not use it anyway. For research, multi-agent collaboration and orchestration like `/swarm` matters more than a dedicated research skill.
+Still, I gave up both deep-research skills. For research, multi-agent collaboration and orchestration like `/swarm` matters more than a dedicated research skill.
