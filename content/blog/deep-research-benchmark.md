@@ -2,7 +2,7 @@
 templateKey: BlogPost
 title: "Deep-Research Skills vs. Swarm: Two Blind Benchmarks"
 date: 2026-11-28T00:00:00.000Z
-lastModified: 2026-11-29T00:11:22.427Z
+lastModified: 2026-11-29T00:28:19.654Z
 featuredPost: false
 description: In short, I wanted to install Google's new deep-research skill, benchmarked it first, and decided to skip it.
 tags:
@@ -77,3 +77,5 @@ The swarm's stall monitor did not catch it. It only watches board-level stalls (
 Each benchmark tested one question and each arm ran once, so I have no measure of run-to-run variance. Only two LLM judges scored the reports, and the software in Benchmark 2 was never run locally, so claims were checked against source code and issues. Comparing `/swarm` against Anthropic's skill also mixes model and harness (Gemini 4 Neon on `agy` versus Claude Opus 5.5 on Claude Code). And `/swarm` was the slowest arm, with unknown quota use.
 
 For deciding what to keep in my own setup today, two runs were enough. I am keeping Anthropic's skill in Claude Code, using `/swarm` in `agy` when accuracy matters, and skipping Google's skill.
+
+Lesson learned: splitting research across parallel agents is not enough on its own. Depth and a default verification pass are what make a report worth trusting.
