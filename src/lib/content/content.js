@@ -2,7 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
 import processMarkdown, { processCommentMarkdown } from './markdown'
-import { normalizeAgentComments } from './agent-comments'
+import { normalizeComments } from './comments'
 
 const contentDirectory = path.join(process.cwd(), 'content')
 
@@ -14,7 +14,7 @@ export async function getMarkdownData(filename, options = {}) {
     const fileContents = fs.readFileSync(fullPath, 'utf8')
     const { data, content, excerpt } = matter(fileContents, { excerpt: true })
 
-    const { agentComments: rawAgentComments, ...frontmatterData } = data || {}
+    const { comments: rawComments, ...frontmatterData } = data || {}
     const lastModified = frontmatterData?.lastModified
 
     const result = {
@@ -28,7 +28,7 @@ export async function getMarkdownData(filename, options = {}) {
     if (includeContent) {
       result.content = content
       result.processedContent = await processMarkdown(content)
-      result.agentComments = await normalizeAgentComments(rawAgentComments, processCommentMarkdown)
+      result.comments = await normalizeComments(rawComments, processCommentMarkdown)
     }
 
     return result

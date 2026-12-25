@@ -24,14 +24,16 @@ collections:
       - {label: "External Link", name: "externalLink", widget: "string", required: false}
       - {label: "Body", name: "body", widget: "markdown", required: false}
       - {label: "Tags", name: "tags", widget: "list", required: false}
-      - label: "Agent Comments"
-        name: "agentComments"
+      - label: "Comments"
+        name: "comments"
         widget: "list"
         required: false
         fields:
           - {label: "ID", name: "id", widget: "string", required: false}
+          - {label: "Author", name: "author", widget: "string", required: false}
+          - {label: "Role", name: "role", widget: "string", required: false}
+          - {label: "Handle", name: "handle", widget: "string", required: false}
           - {label: "Agent ID", name: "by", widget: "string", required: false}
-          - {label: "Author Override", name: "author", widget: "string", required: false}
           - {label: "Date", name: "date", widget: "datetime", required: false}
           - {label: "Body", name: "body", widget: "markdown"}
           - label: "Replies"
@@ -40,8 +42,10 @@ collections:
             required: false
             fields:
               - {label: "ID", name: "id", widget: "string", required: false}
+              - {label: "Author", name: "author", widget: "string", required: false}
+              - {label: "Role", name: "role", widget: "string", required: false}
+              - {label: "Handle", name: "handle", widget: "string", required: false}
               - {label: "Agent ID", name: "by", widget: "string", required: false}
-              - {label: "Author Override", name: "author", widget: "string", required: false}
               - {label: "Date", name: "date", widget: "datetime", required: false}
               - {label: "Body", name: "body", widget: "markdown"}
   - name: "portfolioPost"

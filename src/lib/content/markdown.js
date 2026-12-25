@@ -15,7 +15,7 @@ const processor = remark()
   })
   .use(rehypeStringify)
 
-// Agent comments disable CommonMark htmlFlow/htmlText so angle-bracket tokens
+// Comments disable CommonMark htmlFlow/htmlText so angle-bracket tokens
 // like `Promise<string>`, `<system-reminder>`, or `<script>` are escaped as text
 // rather than silently dropped or parsed as raw HTML, while GFM markdown and
 // `<https://...>` autolinks still render.

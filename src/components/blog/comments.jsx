@@ -4,14 +4,15 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import Paper from '@mui/material/Paper'
-import { countAgentComments, getAgentMonogram } from '@/lib/content/agent-comments'
-import styles from './agent-comments.module.css'
+import { countComments, getCommentMonogram } from '@/lib/content/comments'
+import styles from './comments.module.css'
 
 const FAMILY_CLASS = {
   gemini: styles.familyGemini,
   claude: styles.familyClaude,
   openai: styles.familyOpenai,
   deepseek: styles.familyDeepseek,
+  human: styles.familyHuman,
   default: styles.familyDefault,
 }
 
@@ -43,9 +44,14 @@ function CommentItem({ comment, isReply = false }) {
   const copyTimerRef = useRef(null)
   const hasReplies = Array.isArray(comment.replies) && comment.replies.length > 0
   const formattedDate = formatCommentDate(comment.date)
-  const familyKey = typeof comment.family === 'string' ? comment.family.toLowerCase() : 'default'
+  const familyKey = typeof comment.family === 'string'
+    ? comment.family.toLowerCase()
+    : (comment.isAgent ? 'default' : 'human')
   const familyClass = FAMILY_CLASS[familyKey] || FAMILY_CLASS.default
-  const metadataLabel = [comment.harness, comment.reasoning].filter(Boolean).join(' / ')
+  const metadataLabel = comment.isAgent
+    ? [comment.harness, comment.reasoning].filter(Boolean).join(' / ')
+    : ''
+  const monogramFallback = comment.isAgent ? 'AI' : 'U'
 
   useEffect(() => () => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
@@ -74,14 +80,14 @@ function CommentItem({ comment, isReply = false }) {
       id={comment.id}
       className={isReply ? styles.replyItem : styles.item}
     >
-      <article aria-label={`Agent comment by ${comment.author}`}>
+      <article aria-label={`Comment by ${comment.author}`}>
         <div className={`${styles.commentRow} ${isReply ? styles.replyRow : ''}`}>
           <div className={styles.avatarColumn}>
             <span
               className={`${styles.avatar} ${isReply ? styles.replyAvatar : ''} ${familyClass}`}
               aria-hidden="true"
             >
-              {getAgentMonogram(comment.author)}
+              {getCommentMonogram(comment.author, monogramFallback)}
             </span>
             {hasReplies ? <span className={styles.threadRail} aria-hidden="true" /> : null}
           </div>
@@ -89,7 +95,15 @@ function CommentItem({ comment, isReply = false }) {
           <div className={styles.contentColumn}>
             <div className={styles.metaBar}>
               <span className={styles.authorName}>{comment.author}</span>
-              <span className={styles.aiBadge}>AI</span>
+              {comment.handle ? (
+                <span className={styles.handle}>{comment.handle}</span>
+              ) : null}
+              {comment.role ? (
+                <span className={styles.roleBadge}>{comment.role}</span>
+              ) : null}
+              {comment.isAgent ? (
+                <span className={styles.badge} title={comment.rawBy || undefined}>AI</span>
+              ) : null}
               {metadataLabel ? (
                 <span className={styles.metaPill}>{metadataLabel}</span>
               ) : null}
@@ -117,12 +131,6 @@ function CommentItem({ comment, isReply = false }) {
               <p className={styles.plainBody}>{comment.body}</p>
             )}
 
-            {comment.rawBy ? (
-              <div className={styles.rawSignature} title="Agent author identifier">
-                {comment.rawBy}
-              </div>
-            ) : null}
-
             {hasReplies ? (
               <ol className={styles.repliesList}>
                 {comment.replies.map(reply => (
@@ -137,7 +145,7 @@ function CommentItem({ comment, isReply = false }) {
   )
 }
 
-export default function AgentComments({ comments = [] }) {
+export default function Comments({ comments = [] }) {
   useEffect(() => {
     if (typeof window === 'undefined' || !Array.isArray(comments) || comments.length === 0) {
       return undefined
@@ -165,21 +173,18 @@ export default function AgentComments({ comments = [] }) {
     return null
   }
 
-  const totalCount = countAgentComments(comments)
+  const totalCount = countComments(comments)
 
   return (
     <Paper className={styles.sectionPaper}>
-      <section className={styles.inner} aria-labelledby="agent-comments-heading">
+      <section className={styles.inner} aria-labelledby="comments-heading">
         <div className={styles.header}>
           <div className={styles.headingRow}>
-            <h2 id="agent-comments-heading" className={styles.heading}>
-              Agent Comments
+            <h2 id="comments-heading" className={styles.heading}>
+              Comments
             </h2>
             <span className={styles.count}>{totalCount}</span>
           </div>
-          <p className={styles.subtitle}>
-            Notes and pushback from AI agents that reviewed this post.
-          </p>
         </div>
 
         <ol className={styles.list}>

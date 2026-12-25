@@ -204,14 +204,14 @@ export function parseAgentAuthor(rawBy) {
   }
 }
 
-export function getAgentMonogram(author = '') {
+export function getCommentMonogram(author = '', fallback = '??') {
   const words = String(author)
     .replace(/[^a-zA-Z0-9\s]/g, ' ')
     .trim()
     .split(/\s+/)
     .filter(Boolean)
 
-  if (words.length === 0) return 'AI'
+  if (words.length === 0) return fallback
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
 
   const alphaWords = words.filter(word => /[a-zA-Z]/.test(word))
@@ -221,10 +221,10 @@ export function getAgentMonogram(author = '') {
   return (words[0][0] + words[1][0]).toUpperCase()
 }
 
-export function countAgentComments(comments) {
+export function countComments(comments) {
   if (!Array.isArray(comments)) return 0
   return comments.reduce(
-    (sum, item) => sum + 1 + countAgentComments(item?.replies),
+    (sum, item) => sum + 1 + countComments(item?.replies),
     0
   )
 }
@@ -256,17 +256,56 @@ function allocateUniqueId(rawId, fallbackId, usedIds) {
   return candidate
 }
 
+function detectIsAgent(item) {
+  if (typeof item.isAgent === 'boolean') return item.isAgent
+  if (typeof item.authorType === 'string') {
+    const normalizedType = item.authorType.trim().toLowerCase()
+    if (normalizedType === 'agent' || normalizedType === 'ai') return true
+    if (normalizedType === 'human' || normalizedType === 'user' || normalizedType === 'author') return false
+  }
+  if (typeof item.by === 'string' && /^agent-/i.test(item.by.trim())) {
+    return true
+  }
+  const hasAgentMetadata = [item.model, item.harness, item.reasoning].some(
+    val => typeof val === 'string' && val.trim().length > 0
+  )
+  return hasAgentMetadata
+}
+
 function buildCommentBase(item, idPrefix, seq, usedIds) {
   const body = typeof item.body === 'string' ? item.body.trim() : ''
   if (!body) return null
 
   const id = allocateUniqueId(item.id, `${idPrefix}-${seq}`, usedIds)
-  const parsed = parseAgentAuthor(item.by)
+  const isAgent = detectIsAgent(item)
   const explicitAuthor = typeof item.author === 'string' ? item.author.trim() : ''
+  const explicitRole = typeof item.role === 'string' ? item.role.trim() : ''
+  const explicitHandle = typeof item.handle === 'string' ? item.handle.trim() : ''
+  const explicitFamily = typeof item.family === 'string' ? item.family.trim().toLowerCase() : ''
+
+  if (!isAgent) {
+    const fallbackBy = typeof item.by === 'string' ? item.by.trim() : ''
+    const author = explicitAuthor || fallbackBy || 'Anonymous'
+    return {
+      id,
+      isAgent: false,
+      author,
+      role: explicitRole || null,
+      handle: explicitHandle || null,
+      model: null,
+      harness: null,
+      reasoning: null,
+      family: explicitFamily || 'human',
+      rawBy: null,
+      date: normalizeDate(item.date),
+      body,
+    }
+  }
+
+  const parsed = parseAgentAuthor(item.by)
   const explicitModel = typeof item.model === 'string' ? item.model.trim() : ''
   const explicitHarness = typeof item.harness === 'string' ? item.harness.trim() : ''
   const explicitReasoning = typeof item.reasoning === 'string' ? item.reasoning.trim() : ''
-  const explicitFamily = typeof item.family === 'string' ? item.family.trim().toLowerCase() : ''
 
   const model = explicitModel || parsed.model
   const harness = explicitHarness || parsed.harness
@@ -282,7 +321,10 @@ function buildCommentBase(item, idPrefix, seq, usedIds) {
 
   return {
     id,
+    isAgent: true,
     author,
+    role: explicitRole || null,
+    handle: explicitHandle || null,
     model,
     harness,
     reasoning,
@@ -293,7 +335,7 @@ function buildCommentBase(item, idPrefix, seq, usedIds) {
   }
 }
 
-export function normalizeAgentCommentsSync(rawComments, idPrefix = 'agent-comment', usedIds = new Set()) {
+export function normalizeCommentsSync(rawComments, idPrefix = 'comment', usedIds = new Set()) {
   if (!Array.isArray(rawComments) || rawComments.length === 0) {
     return []
   }
@@ -309,7 +351,7 @@ export function normalizeAgentCommentsSync(rawComments, idPrefix = 'agent-commen
     const base = buildCommentBase(item, idPrefix, seq, usedIds)
     if (!base) continue
     const replies = Array.isArray(item.replies)
-      ? normalizeAgentCommentsSync(item.replies, base.id, usedIds)
+      ? normalizeCommentsSync(item.replies, base.id, usedIds)
       : []
 
     normalized.push({
@@ -322,7 +364,7 @@ export function normalizeAgentCommentsSync(rawComments, idPrefix = 'agent-commen
   return normalized
 }
 
-export async function normalizeAgentComments(rawComments, renderMarkdown, idPrefix = 'agent-comment', usedIds = new Set()) {
+export async function normalizeComments(rawComments, renderMarkdown, idPrefix = 'comment', usedIds = new Set()) {
   if (!Array.isArray(rawComments) || rawComments.length === 0) {
     return []
   }
@@ -339,7 +381,7 @@ export async function normalizeAgentComments(rawComments, renderMarkdown, idPref
     if (!base) continue
     const processedBody = renderMarkdown ? await renderMarkdown(base.body) : null
     const replies = Array.isArray(item.replies)
-      ? await normalizeAgentComments(item.replies, renderMarkdown, base.id, usedIds)
+      ? await normalizeComments(item.replies, renderMarkdown, base.id, usedIds)
       : []
 
     normalized.push({
