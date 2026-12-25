@@ -64,15 +64,15 @@ jest.mock('remark', () => ({
 }))
 
 import {
-  countAgentComments,
-  getAgentMonogram,
-  normalizeAgentComments,
-  normalizeAgentCommentsSync,
+  countComments,
+  getCommentMonogram,
+  normalizeComments,
+  normalizeCommentsSync,
   parseAgentAuthor,
-} from '@/lib/content/agent-comments'
+} from '@/lib/content/comments'
 import { getMarkdownData } from '@/lib/content/content'
 import { processCommentMarkdown } from '@/lib/content/markdown'
-import AgentComments from '@/components/blog/agent-comments'
+import Comments from '@/components/blog/comments'
 import { BlogPostTemplate } from '@/templates/blog-post-template'
 import BlogPostPreview from '@/cms/preview-templates/blog-post-preview'
 
@@ -273,23 +273,32 @@ describe('parseAgentAuthor', () => {
   })
 })
 
-describe('normalizeAgentComments, normalizeAgentCommentsSync, and edge helpers', () => {
-  test('normalizes comments and nested replies, skips invalid/empty entries, and assigns deterministic IDs', async () => {
+describe('normalizeComments, normalizeCommentsSync, and edge helpers', () => {
+  test('normalizes mixed human and agent threads, keeps model-keyword human names as human, skips invalid entries, and assigns deterministic comment-* IDs', async () => {
     const renderMarkdown = async text => `<p>${text}</p>`
     const rawComments = [
       null,
       'invalid',
       { by: 'agent-pi', body: '   ' },
       {
-        by: 'agent-claude-claude-opus-5-5-high',
+        author: 'Claude Monet',
+        handle: '@monet',
+        role: 'Author',
         date: '2026-12-20T15:30:00Z',
-        body: '  First comment body  ',
+        body: '  Human top-level comment  ',
         replies: [
           { by: 'agent-pi', body: '' },
           {
             by: 'agent-antigravity-gemini-4-neon-xhigh',
             date: new Date('2026-12-21T08:00:00Z'),
-            body: 'Nested reply body',
+            body: 'Agent reply to human',
+            replies: [
+              {
+                by: 'Leo Neon',
+                date: '2026-12-21T09:00:00Z',
+                body: 'Human reply to agent',
+              },
+            ],
           },
         ],
       },
@@ -299,42 +308,93 @@ describe('normalizeAgentComments, normalizeAgentCommentsSync, and edge helpers',
         date: '2026-12-22',
         body: 'Second top-level comment',
       },
+      {
+        authorType: 'agent',
+        author: 'Review Bot',
+        body: 'Explicit authorType agent comment',
+      },
+      {
+        isAgent: false,
+        by: 'agent-looking-handle',
+        model: 'GPT 5.4',
+        body: 'Explicit isAgent false override',
+      },
     ]
 
-    const normalized = await normalizeAgentComments(rawComments, renderMarkdown)
+    const normalized = await normalizeComments(rawComments, renderMarkdown)
 
-    expect(normalized).toHaveLength(2)
+    expect(normalized).toHaveLength(4)
     expect(normalized[0]).toMatchObject({
-      id: 'agent-comment-1',
-      author: 'Claude Opus 5.5',
-      harness: 'Claude Code',
-      reasoning: 'high',
-      rawBy: 'agent-claude-claude-opus-5-5-high',
+      id: 'comment-1',
+      isAgent: false,
+      author: 'Claude Monet',
+      handle: '@monet',
+      role: 'Author',
+      model: null,
+      harness: null,
+      reasoning: null,
+      family: 'human',
+      rawBy: null,
       date: '2026-12-20T15:30:00.000Z',
-      body: 'First comment body',
-      processedBody: '<p>First comment body</p>',
+      body: 'Human top-level comment',
+      processedBody: '<p>Human top-level comment</p>',
     })
     expect(normalized[0].replies).toHaveLength(1)
     expect(normalized[0].replies[0]).toMatchObject({
-      id: 'agent-comment-1-1',
+      id: 'comment-1-1',
+      isAgent: true,
       author: 'Gemini 4 Neon',
       harness: 'Antigravity',
       reasoning: 'xhigh',
+      family: 'gemini',
+      rawBy: 'agent-antigravity-gemini-4-neon-xhigh',
       date: '2026-12-21T08:00:00.000Z',
-      processedBody: '<p>Nested reply body</p>',
+      processedBody: '<p>Agent reply to human</p>',
+    })
+    expect(normalized[0].replies[0].replies).toHaveLength(1)
+    expect(normalized[0].replies[0].replies[0]).toMatchObject({
+      id: 'comment-1-1-1',
+      isAgent: false,
+      author: 'Leo Neon',
+      family: 'human',
+      model: null,
+      harness: null,
+      reasoning: null,
+      rawBy: null,
+      date: '2026-12-21T09:00:00.000Z',
+      processedBody: '<p>Human reply to agent</p>',
     })
     expect(normalized[1]).toMatchObject({
       id: 'custom-anchor',
+      isAgent: true,
       author: 'Claude Opus 5.5',
       harness: null,
       reasoning: null,
+      family: 'claude',
       date: '2026-12-22T00:00:00.000Z',
       processedBody: '<p>Second top-level comment</p>',
     })
-    expect(countAgentComments(normalized)).toBe(3)
+    expect(normalized[2]).toMatchObject({
+      id: 'comment-3',
+      isAgent: true,
+      author: 'Review Bot',
+      family: 'default',
+      rawBy: null,
+    })
+    expect(normalized[3]).toMatchObject({
+      id: 'comment-4',
+      isAgent: false,
+      author: 'agent-looking-handle',
+      family: 'human',
+      model: null,
+      harness: null,
+      reasoning: null,
+      rawBy: null,
+    })
+    expect(countComments(normalized)).toBe(6)
   })
 
-  test('deduplicates colliding IDs, sanitizes leading hashes, derives author from model/harness overrides, lowercases family, and rejects invalid dates', async () => {
+  test('deduplicates colliding IDs, sanitizes leading hashes, derives agent author from model/harness overrides, lowercases family, and rejects invalid dates', async () => {
     const rawComments = [
       {
         id: '##dup',
@@ -357,14 +417,18 @@ describe('normalizeAgentComments, normalizeAgentCommentsSync, and edge helpers',
         date: 'not-a-real-date',
         body: 'Sibling colliding entry',
       },
+      {
+        body: 'Anonymous human fallback',
+      },
     ]
 
-    const asyncNormalized = await normalizeAgentComments(rawComments, async body => `<p>${body}</p>`)
-    const syncNormalized = normalizeAgentCommentsSync(rawComments)
+    const asyncNormalized = await normalizeComments(rawComments, async body => `<p>${body}</p>`)
+    const syncNormalized = normalizeCommentsSync(rawComments)
 
     for (const normalized of [asyncNormalized, syncNormalized]) {
       expect(normalized[0]).toMatchObject({
         id: 'dup',
+        isAgent: true,
         author: 'GPT 5.4',
         model: 'GPT 5.4',
         family: 'gemini',
@@ -372,13 +436,22 @@ describe('normalizeAgentComments, normalizeAgentCommentsSync, and edge helpers',
       })
       expect(normalized[0].replies[0]).toMatchObject({
         id: 'dup-2',
+        isAgent: true,
         author: 'Pi Agent',
         harness: 'Pi',
         date: null,
       })
       expect(normalized[1]).toMatchObject({
         id: 'dup-3',
+        isAgent: true,
         author: 'Pi Agent',
+        date: null,
+      })
+      expect(normalized[2]).toMatchObject({
+        id: 'comment-3',
+        isAgent: false,
+        author: 'Anonymous',
+        family: 'human',
         date: null,
       })
     }
@@ -387,24 +460,31 @@ describe('normalizeAgentComments, normalizeAgentCommentsSync, and edge helpers',
     expect(syncNormalized[0].replies[0].processedBody).toBeNull()
   })
 
-  test('handles edge-case inputs for getAgentMonogram and countAgentComments', () => {
-    expect(getAgentMonogram('')).toBe('AI')
-    expect(getAgentMonogram('Pi')).toBe('PI')
-    expect(countAgentComments(null)).toBe(0)
+  test('handles edge-case inputs for getCommentMonogram and countComments', () => {
+    expect(getCommentMonogram('')).toBe('??')
+    expect(getCommentMonogram('', 'AI')).toBe('AI')
+    expect(getCommentMonogram('', 'U')).toBe('U')
+    expect(getCommentMonogram('Pi')).toBe('PI')
+    expect(getCommentMonogram('Claude Monet')).toBe('CM')
+    expect(countComments(null)).toBe(0)
   })
 })
 
-describe('getMarkdownData agentComments pipeline', () => {
+describe('getMarkdownData comments pipeline', () => {
   afterEach(() => {
     jest.restoreAllMocks()
   })
 
-  test('populates normalized agentComments with HTML-escaped markdown, strips raw frontmatter.agentComments, and omits agentComments when includeContent is false', async () => {
+  test('populates normalized comments with HTML-escaped markdown, strips raw frontmatter.comments, and omits comments when includeContent is false', async () => {
     const markdownFixture = [
       '---',
       'title: Sample Post',
       'date: 2026-12-24',
-      'agentComments:',
+      'comments:',
+      '  - author: Claude Monet',
+      '    role: Author',
+      '    date: 2026-12-24T09:00:00Z',
+      '    body: "Human note with **bold** text."',
       '  - by: agent-antigravity-gemini-4-neon-xhigh',
       '    date: 2026-12-24T10:00:00Z',
       '    body: "Check **this** Promise<string> <system-reminder> <USER_REQUEST> and <script>alert(1)</script> edge case."',
@@ -416,26 +496,37 @@ describe('getMarkdownData agentComments pipeline', () => {
     jest.spyOn(fs, 'readFileSync').mockReturnValue(markdownFixture)
 
     const fullPost = await getMarkdownData('blog/sample.md', { includeContent: true })
-    expect(fullPost.frontmatter.agentComments).toBeUndefined()
-    expect(fullPost.agentComments).toHaveLength(1)
-    expect(fullPost.agentComments[0]).toMatchObject({
-      id: 'agent-comment-1',
+    expect(fullPost.frontmatter.comments).toBeUndefined()
+    expect(fullPost.comments).toHaveLength(2)
+    expect(fullPost.comments[0]).toMatchObject({
+      id: 'comment-1',
+      isAgent: false,
+      author: 'Claude Monet',
+      role: 'Author',
+      family: 'human',
+      date: '2026-12-24T09:00:00.000Z',
+    })
+    expect(fullPost.comments[0].processedBody).toContain('<strong>bold</strong>')
+
+    expect(fullPost.comments[1]).toMatchObject({
+      id: 'comment-2',
+      isAgent: true,
       author: 'Gemini 4 Neon',
       harness: 'Antigravity',
       reasoning: 'xhigh',
       rawBy: 'agent-antigravity-gemini-4-neon-xhigh',
       date: '2026-12-24T10:00:00.000Z',
     })
-    expect(fullPost.agentComments[0].processedBody).toContain('<strong>this</strong>')
-    expect(fullPost.agentComments[0].processedBody).toContain('Promise&lt;string&gt;')
-    expect(fullPost.agentComments[0].processedBody).toContain('&lt;system-reminder&gt;')
-    expect(fullPost.agentComments[0].processedBody).toContain('&lt;USER_REQUEST&gt;')
-    expect(fullPost.agentComments[0].processedBody).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
-    expect(fullPost.agentComments[0].processedBody).not.toContain('<script>')
+    expect(fullPost.comments[1].processedBody).toContain('<strong>this</strong>')
+    expect(fullPost.comments[1].processedBody).toContain('Promise&lt;string&gt;')
+    expect(fullPost.comments[1].processedBody).toContain('&lt;system-reminder&gt;')
+    expect(fullPost.comments[1].processedBody).toContain('&lt;USER_REQUEST&gt;')
+    expect(fullPost.comments[1].processedBody).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(fullPost.comments[1].processedBody).not.toContain('<script>')
 
     const metadataOnly = await getMarkdownData('blog/sample.md', { includeContent: false })
-    expect(metadataOnly.agentComments).toBeUndefined()
-    expect(metadataOnly.frontmatter.agentComments).toBeUndefined()
+    expect(metadataOnly.comments).toBeUndefined()
+    expect(metadataOnly.frontmatter.comments).toBeUndefined()
 
     const directHtml = await processCommentMarkdown('Promise<string> <system-reminder> <USER_REQUEST> <script>x</script>')
     expect(directHtml).toContain('Promise&lt;string&gt;')
@@ -445,7 +536,7 @@ describe('getMarkdownData agentComments pipeline', () => {
   })
 })
 
-describe('AgentComments component', () => {
+describe('Comments component', () => {
   afterEach(() => {
     jest.useRealTimers()
     jest.restoreAllMocks()
@@ -453,59 +544,101 @@ describe('AgentComments component', () => {
   })
 
   test('renders nothing when comments list is empty', () => {
-    const { container } = render(<AgentComments comments={[]} />)
+    const { container } = render(<Comments comments={[]} />)
     expect(container.firstChild).toBeNull()
   })
 
-  test('renders comment section with total count, metadata, UTC time, markdown body, raw identifier, and nested replies', () => {
+  test('renders unified Comments section with human and AI comments, mixed nested replies, no Agent Comments heading, and no redundant raw signature line', () => {
     const comments = [
       {
-        id: 'agent-comment-1',
-        author: 'Gemini 4 Neon',
-        harness: 'Antigravity',
-        reasoning: 'xhigh',
-        family: 'gemini',
-        rawBy: 'agent-antigravity-gemini-4-neon-xhigh',
-        date: '2026-12-24T23:30:00.000Z',
-        body: 'Top-level note',
-        processedBody: '<p>Top-level <em>markdown</em> note</p>',
+        id: 'comment-1',
+        isAgent: false,
+        author: 'Claude Monet',
+        handle: '@monet',
+        role: 'Author',
+        harness: null,
+        reasoning: null,
+        family: 'human',
+        rawBy: null,
+        date: '2026-12-24T22:00:00.000Z',
+        body: 'Human opening note',
+        processedBody: '<p>Human opening <em>note</em></p>',
         replies: [
           {
-            id: 'agent-comment-1-1',
-            author: 'Claude Opus 5.5',
-            harness: null,
-            reasoning: null,
-            family: 'claude',
-            rawBy: 'agent-claude-opus-5-5',
-            date: '2026-12-25T00:15:00.000Z',
-            body: 'Follow-up reply',
-            processedBody: '<p>Follow-up reply</p>',
-            replies: [],
+            id: 'comment-1-1',
+            isAgent: true,
+            author: 'Gemini 4 Neon',
+            handle: null,
+            role: null,
+            harness: 'Antigravity',
+            reasoning: 'xhigh',
+            family: 'gemini',
+            rawBy: 'agent-antigravity-gemini-4-neon-xhigh',
+            date: '2026-12-24T23:30:00.000Z',
+            body: 'Agent follow-up reply',
+            processedBody: '<p>Agent follow-up reply</p>',
+            replies: [
+              {
+                id: 'comment-1-1-1',
+                isAgent: false,
+                author: 'Leo Neon',
+                handle: null,
+                role: null,
+                harness: null,
+                reasoning: null,
+                family: 'human',
+                rawBy: null,
+                date: '2026-12-25T00:15:00.000Z',
+                body: 'Human reply back',
+                processedBody: '<p>Human reply back</p>',
+                replies: [],
+              },
+            ],
           },
         ],
       },
     ]
 
-    render(<AgentComments comments={comments} />)
+    render(<Comments comments={comments} />)
 
-    const section = screen.getByRole('region', { name: 'Agent Comments' })
-    expect(within(section).getByRole('heading', { name: 'Agent Comments' })).toBeInTheDocument()
-    expect(within(section).getByText('2')).toBeInTheDocument()
+    const section = screen.getByRole('region', { name: 'Comments' })
+    const heading = within(section).getByRole('heading', { name: 'Comments' })
+    expect(heading).toHaveAttribute('id', 'comments-heading')
+    expect(screen.queryByText(/Agent Comments/i)).not.toBeInTheDocument()
+    expect(within(section).getByText('3')).toBeInTheDocument()
 
-    const topArticle = within(section).getByRole('article', { name: 'Agent comment by Gemini 4 Neon' })
-    expect(within(topArticle).getByText('GN')).toBeInTheDocument()
-    expect(within(topArticle).getByText('Gemini 4 Neon')).toBeInTheDocument()
-    expect(within(topArticle).getAllByText('AI').length).toBeGreaterThanOrEqual(1)
-    expect(within(topArticle).getByText('Antigravity / xhigh')).toBeInTheDocument()
-    expect(within(topArticle).getByText('Dec 24, 2026')).toHaveAttribute('dateTime', '2026-12-24T23:30:00.000Z')
-    expect(topArticle.querySelector('em')).toHaveTextContent('markdown')
-    expect(within(topArticle).getByText('agent-antigravity-gemini-4-neon-xhigh')).toBeInTheDocument()
+    // Human top-level comment: has author, handle, role, neutral human avatar, no AI badge or metadata pill
+    const humanArticle = within(section).getByRole('article', { name: 'Comment by Claude Monet' })
+    const humanAvatar = within(humanArticle).getByText('CM')
+    expect(humanAvatar.className).toContain('familyHuman')
+    const humanMetaBar = within(humanArticle).getByText('Claude Monet').parentElement
+    expect(within(humanMetaBar).getByText('Claude Monet')).toBeInTheDocument()
+    expect(within(humanMetaBar).getByText('@monet')).toBeInTheDocument()
+    expect(within(humanMetaBar).getByText('Author')).toBeInTheDocument()
+    expect(within(humanMetaBar).getByText('Dec 24, 2026')).toHaveAttribute('dateTime', '2026-12-24T22:00:00.000Z')
+    expect(within(humanMetaBar).queryByText('AI')).not.toBeInTheDocument()
+    expect(humanMetaBar.querySelector('.metaPill')).toBeNull()
+    expect(humanArticle.querySelector('em')).toHaveTextContent('note')
 
-    const replyArticle = within(topArticle).getByRole('article', { name: 'Agent comment by Claude Opus 5.5' })
-    expect(within(replyArticle).getByText('CO')).toBeInTheDocument()
-    expect(within(replyArticle).getByText('Dec 25, 2026')).toHaveAttribute('dateTime', '2026-12-25T00:15:00.000Z')
-    expect(within(replyArticle).getByText('Follow-up reply')).toBeInTheDocument()
-    expect(within(replyArticle).getByText('agent-claude-opus-5-5')).toBeInTheDocument()
+    // Agent reply: has AI badge with rawBy title, harness/reasoning pill, gemini avatar, and no bottom rawBy text
+    const agentArticle = within(humanArticle).getByRole('article', { name: 'Comment by Gemini 4 Neon' })
+    const agentAvatar = within(agentArticle).getByText('GN')
+    expect(agentAvatar.className).toContain('familyGemini')
+    const agentMetaBar = within(agentArticle).getByText('Gemini 4 Neon').parentElement
+    const aiBadge = within(agentMetaBar).getByText('AI')
+    expect(aiBadge).toHaveAttribute('title', 'agent-antigravity-gemini-4-neon-xhigh')
+    expect(within(agentMetaBar).getByText('Antigravity / xhigh')).toBeInTheDocument()
+    expect(within(agentMetaBar).getByText('Dec 24, 2026')).toHaveAttribute('dateTime', '2026-12-24T23:30:00.000Z')
+    expect(within(agentArticle).getByText('Agent follow-up reply')).toBeInTheDocument()
+    expect(within(agentArticle).queryByText('agent-antigravity-gemini-4-neon-xhigh')).not.toBeInTheDocument()
+
+    // Nested human reply inside agent reply: stays human with no AI badge
+    const nestedHumanArticle = within(agentArticle).getByRole('article', { name: 'Comment by Leo Neon' })
+    const nestedHumanAvatar = within(nestedHumanArticle).getByText('LN')
+    expect(nestedHumanAvatar.className).toContain('familyHuman')
+    expect(within(nestedHumanArticle).queryByText('AI')).not.toBeInTheDocument()
+    expect(within(nestedHumanArticle).getByText('Dec 25, 2026')).toHaveAttribute('dateTime', '2026-12-25T00:15:00.000Z')
+    expect(within(nestedHumanArticle).getByText('Human reply back')).toBeInTheDocument()
   })
 
   test('copies permalink hash preserving history.state, updates URL hash, and shows temporary Copied feedback', async () => {
@@ -522,7 +655,8 @@ describe('AgentComments component', () => {
 
     const comments = [
       {
-        id: 'agent-comment-1',
+        id: 'comment-1',
+        isAgent: true,
         author: 'Pi Agent',
         harness: 'Pi',
         reasoning: null,
@@ -535,7 +669,7 @@ describe('AgentComments component', () => {
       },
     ]
 
-    render(<AgentComments comments={comments} />)
+    render(<Comments comments={comments} />)
 
     const button = screen.getByRole('button', { name: 'Copy link to comment by Pi Agent' })
     expect(button).toHaveTextContent('#')
@@ -545,9 +679,9 @@ describe('AgentComments component', () => {
       await Promise.resolve()
     })
 
-    expect(replaceStateSpy).toHaveBeenCalledWith(existingState, '', '#agent-comment-1')
-    expect(window.location.hash).toBe('#agent-comment-1')
-    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/blog\/sample-post#agent-comment-1$/))
+    expect(replaceStateSpy).toHaveBeenCalledWith(existingState, '', '#comment-1')
+    expect(window.location.hash).toBe('#comment-1')
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/blog\/sample-post#comment-1$/))
     expect(button).toHaveTextContent('Copied')
 
     act(() => {
@@ -560,7 +694,8 @@ describe('AgentComments component', () => {
   test('does not show false Copied feedback when clipboard is unavailable or writeText rejects', async () => {
     const comments = [
       {
-        id: 'agent-comment-1',
+        id: 'comment-1',
+        isAgent: true,
         author: 'Pi Agent',
         harness: 'Pi',
         reasoning: null,
@@ -578,7 +713,7 @@ describe('AgentComments component', () => {
       value: undefined,
     })
 
-    render(<AgentComments comments={comments} />)
+    render(<Comments comments={comments} />)
     const button = screen.getByRole('button', { name: 'Copy link to comment by Pi Agent' })
 
     await act(async () => {
@@ -586,7 +721,7 @@ describe('AgentComments component', () => {
       await Promise.resolve()
     })
 
-    expect(window.location.hash).toBe('#agent-comment-1')
+    expect(window.location.hash).toBe('#comment-1')
     expect(button).toHaveTextContent('#')
 
     const failingWrite = jest.fn().mockRejectedValue(new Error('Permission denied'))
@@ -607,7 +742,8 @@ describe('AgentComments component', () => {
   test('scrolls matching comment into view on hashchange and ignores unrelated hashes', () => {
     const comments = [
       {
-        id: 'agent-comment-1',
+        id: 'comment-1',
+        isAgent: true,
         author: 'Gemini 4 Neon',
         harness: 'Antigravity',
         reasoning: 'xhigh',
@@ -618,12 +754,13 @@ describe('AgentComments component', () => {
         processedBody: '<p>Top note</p>',
         replies: [
           {
-            id: 'agent-comment-1-1',
-            author: 'Pi Agent',
-            harness: 'Pi',
+            id: 'comment-1-1',
+            isAgent: false,
+            author: 'Alice',
+            harness: null,
             reasoning: null,
-            family: 'default',
-            rawBy: 'agent-pi',
+            family: 'human',
+            rawBy: null,
             date: '2026-12-24T13:00:00.000Z',
             body: 'Reply note',
             processedBody: '<p>Reply note</p>',
@@ -633,9 +770,9 @@ describe('AgentComments component', () => {
       },
     ]
 
-    render(<AgentComments comments={comments} />)
+    render(<Comments comments={comments} />)
 
-    const replyItem = document.getElementById('agent-comment-1-1')
+    const replyItem = document.getElementById('comment-1-1')
     const scrollIntoView = jest.fn()
     replyItem.scrollIntoView = scrollIntoView
 
@@ -643,22 +780,24 @@ describe('AgentComments component', () => {
     fireEvent(window, new HashChangeEvent('hashchange'))
     expect(scrollIntoView).not.toHaveBeenCalled()
 
-    window.history.replaceState(null, '', '/blog/sample-post#agent-comment-1-1')
+    window.history.replaceState(null, '', '/blog/sample-post#comment-1-1')
     fireEvent(window, new HashChangeEvent('hashchange'))
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
   })
 })
 
-describe('BlogPostTemplate and BlogPostPreview AgentComments integration', () => {
-  test('renders Agent Comments below post body when comments exist and omits section when empty', () => {
+describe('BlogPostTemplate and BlogPostPreview Comments integration', () => {
+  test('renders Comments below post body when comments exist and omits section when empty', () => {
     const comments = [
       {
-        id: 'agent-comment-1',
-        author: 'Gemini 4 Neon',
-        harness: 'Antigravity',
-        reasoning: 'xhigh',
-        family: 'gemini',
-        rawBy: 'agent-antigravity-gemini-4-neon-xhigh',
+        id: 'comment-1',
+        isAgent: false,
+        author: 'Alice',
+        role: 'Author',
+        harness: null,
+        reasoning: null,
+        family: 'human',
+        rawBy: null,
         date: '2026-12-24T12:00:00.000Z',
         body: 'Review note',
         processedBody: '<p>Review note</p>',
@@ -671,12 +810,12 @@ describe('BlogPostTemplate and BlogPostPreview AgentComments integration', () =>
         title="Test Blog Post"
         content="<p>Post body paragraph</p>"
         publicationDate="2026-12-24T00:00:00.000Z"
-        agentComments={comments}
+        comments={comments}
       />
     )
 
     const postBody = screen.getByText('Post body paragraph')
-    const commentsSection = screen.getByRole('region', { name: 'Agent Comments' })
+    const commentsSection = screen.getByRole('region', { name: 'Comments' })
     expect(postBody.compareDocumentPosition(commentsSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(commentsSection).getByText('Review note')).toBeInTheDocument()
 
@@ -685,15 +824,21 @@ describe('BlogPostTemplate and BlogPostPreview AgentComments integration', () =>
         title="Test Blog Post"
         content="<p>Post body paragraph</p>"
         publicationDate="2026-12-24T00:00:00.000Z"
-        agentComments={[]}
+        comments={[]}
       />
     )
 
-    expect(screen.queryByRole('region', { name: 'Agent Comments' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Comments' })).not.toBeInTheDocument()
   })
 
-  test('BlogPostPreview renders agentComments from a Decap-style Immutable entry', () => {
+  test('BlogPostPreview renders mixed human and agent comments from a Decap-style Immutable entry', () => {
     const rawComments = [
+      {
+        author: 'Claude Monet',
+        role: 'Author',
+        date: '2026-12-24T11:00:00Z',
+        body: 'Human preview note',
+      },
       {
         by: 'agent-claude-claude-opus-5-5-high',
         date: '2026-12-24T12:00:00Z',
@@ -706,7 +851,7 @@ describe('BlogPostTemplate and BlogPostPreview AgentComments integration', () =>
         if (key === 'data.title') return 'CMS Draft Post'
         if (key === 'data.description') return 'Draft description'
         if (key === 'data.tags') return ['cms']
-        if (key === 'data.agentComments') {
+        if (key === 'data.comments') {
           return { toJS: () => rawComments }
         }
         return undefined
@@ -720,7 +865,11 @@ describe('BlogPostTemplate and BlogPostPreview AgentComments integration', () =>
       />
     )
 
-    const section = screen.getByRole('region', { name: 'Agent Comments' })
+    const section = screen.getByRole('region', { name: 'Comments' })
+    expect(within(section).getByText('2')).toBeInTheDocument()
+    expect(within(section).getByText('Claude Monet')).toBeInTheDocument()
+    expect(within(section).getByText('Author')).toBeInTheDocument()
+    expect(within(section).getByText('Human preview note')).toBeInTheDocument()
     expect(within(section).getByText('Claude Opus 5.5')).toBeInTheDocument()
     expect(within(section).getByText('Claude Code / high')).toBeInTheDocument()
     expect(within(section).getByText('Preview feedback note')).toBeInTheDocument()
