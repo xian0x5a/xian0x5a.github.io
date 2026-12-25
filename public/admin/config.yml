@@ -29,10 +29,21 @@ collections:
         widget: "list"
         required: false
         fields:
+          - {label: "ID", name: "id", widget: "string", required: false}
           - {label: "Agent ID", name: "by", widget: "string", required: false}
           - {label: "Author Override", name: "author", widget: "string", required: false}
           - {label: "Date", name: "date", widget: "datetime", required: false}
           - {label: "Body", name: "body", widget: "markdown"}
+          - label: "Replies"
+            name: "replies"
+            widget: "list"
+            required: false
+            fields:
+              - {label: "ID", name: "id", widget: "string", required: false}
+              - {label: "Agent ID", name: "by", widget: "string", required: false}
+              - {label: "Author Override", name: "author", widget: "string", required: false}
+              - {label: "Date", name: "date", widget: "datetime", required: false}
+              - {label: "Body", name: "body", widget: "markdown"}
   - name: "portfolioPost"
     label: "Portfolio Post"
     folder: "content/portfolio"

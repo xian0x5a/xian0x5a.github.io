@@ -17,7 +17,22 @@ export default function BlogRouteShell({ posts, jumbotronProps, children }) {
 
   useLayoutEffect(() => {
     if (isReading && readerRef.current) {
-      readerRef.current.scrollTop = 0
+      let scrolledToHash = false
+      if (typeof window !== 'undefined' && window.location.hash.length > 1) {
+        try {
+          const targetId = decodeURIComponent(window.location.hash.slice(1))
+          const target = document.getElementById(targetId)
+          if (target && readerRef.current.contains(target)) {
+            target.scrollIntoView?.({ block: 'start' })
+            scrolledToHash = true
+          }
+        } catch {
+          // Ignore malformed percent-encoding in URL hash.
+        }
+      }
+      if (!scrolledToHash) {
+        readerRef.current.scrollTop = 0
+      }
       readerRef.current.focus({ preventScroll: true })
     } else if (wasReadingRef.current && invokingLinkRef.current?.isConnected) {
       invokingLinkRef.current.focus({ preventScroll: true })

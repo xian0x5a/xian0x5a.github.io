@@ -219,7 +219,7 @@
   outline-offset: 2px;
 }
 
-.commentBody {
+.commentBody:global(.markdown-body) {
   font-size: 0.9375rem;
   line-height: 1.62;
   color: #24292f;
@@ -228,26 +228,36 @@
   overflow-wrap: break-word;
 }
 
-.commentBody :global(p) {
+.plainBody {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.62;
+  color: #24292f;
+  max-width: 68ch;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+
+.commentBody:global(.markdown-body) :global(p) {
   margin-top: 0;
   margin-bottom: 0.85rem;
 }
 
-.commentBody :global(p:last-child),
-.commentBody :global(ul:last-child),
-.commentBody :global(ol:last-child),
-.commentBody :global(pre:last-child),
-.commentBody :global(blockquote:last-child) {
+.commentBody:global(.markdown-body) :global(p:last-child),
+.commentBody:global(.markdown-body) :global(ul:last-child),
+.commentBody:global(.markdown-body) :global(ol:last-child),
+.commentBody:global(.markdown-body) :global(pre:last-child),
+.commentBody:global(.markdown-body) :global(blockquote:last-child) {
   margin-bottom: 0;
 }
 
-.commentBody :global(a) {
+.commentBody:global(.markdown-body) :global(a) {
   color: #0969da;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.commentBody :global(code) {
+.commentBody:global(.markdown-body) :global(code) {
   font-size: 0.84em;
 }
 
@@ -264,7 +274,7 @@
   font-family: "SFMono-Regular", Consolas, "Roboto Mono", Menlo, monospace;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 599.95px) {
   .inner {
     margin: 0 2%;
     padding: 20px 16px 24px;
@@ -275,10 +285,21 @@
     column-gap: 10px;
   }
 
+  .commentRow.replyRow {
+    grid-template-columns: 26px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+
   .avatar {
     width: 32px;
     height: 32px;
     font-size: 0.75rem;
+  }
+
+  .avatar.replyAvatar {
+    width: 26px;
+    height: 26px;
+    font-size: 0.68rem;
   }
 
   .permalinkButton {

@@ -25,8 +25,17 @@ const DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
 function formatCommentDate(isoDate) {
   if (!isoDate) return null
   const parsed = new Date(isoDate)
-  if (Number.isNaN(parsed.getTime())) return isoDate
+  if (Number.isNaN(parsed.getTime())) return null
   return DATE_FORMATTER.format(parsed)
+}
+
+function collectCommentIds(comments, set = new Set()) {
+  if (!Array.isArray(comments)) return set
+  for (const item of comments) {
+    if (item?.id) set.add(item.id)
+    if (item?.replies) collectCommentIds(item.replies, set)
+  }
+  return set
 }
 
 function CommentItem({ comment, isReply = false }) {
@@ -34,7 +43,8 @@ function CommentItem({ comment, isReply = false }) {
   const copyTimerRef = useRef(null)
   const hasReplies = Array.isArray(comment.replies) && comment.replies.length > 0
   const formattedDate = formatCommentDate(comment.date)
-  const familyClass = FAMILY_CLASS[comment.family] || FAMILY_CLASS.default
+  const familyKey = typeof comment.family === 'string' ? comment.family.toLowerCase() : 'default'
+  const familyClass = FAMILY_CLASS[familyKey] || FAMILY_CLASS.default
   const metadataLabel = [comment.harness, comment.reasoning].filter(Boolean).join(' / ')
 
   useEffect(() => () => {
@@ -45,7 +55,8 @@ function CommentItem({ comment, isReply = false }) {
     if (typeof window === 'undefined') return
     const url = new URL(window.location.href)
     url.hash = comment.id
-    window.history.replaceState(null, '', `#${comment.id}`)
+    // Preserve Next.js App Router internal history.state when updating the hash.
+    window.history.replaceState(window.history.state, '', `#${comment.id}`)
 
     const markCopied = () => {
       setCopied(true)
@@ -54,9 +65,7 @@ function CommentItem({ comment, isReply = false }) {
     }
 
     if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(url.toString()).then(markCopied).catch(markCopied)
-    } else {
-      markCopied()
+      navigator.clipboard.writeText(url.toString()).then(markCopied).catch(() => {})
     }
   }
 
@@ -105,7 +114,7 @@ function CommentItem({ comment, isReply = false }) {
                 dangerouslySetInnerHTML={{ __html: comment.processedBody }}
               />
             ) : (
-              <p className={styles.commentBody}>{comment.body}</p>
+              <p className={styles.plainBody}>{comment.body}</p>
             )}
 
             {comment.rawBy ? (
@@ -129,6 +138,29 @@ function CommentItem({ comment, isReply = false }) {
 }
 
 export default function AgentComments({ comments = [] }) {
+  useEffect(() => {
+    if (typeof window === 'undefined' || !Array.isArray(comments) || comments.length === 0) {
+      return undefined
+    }
+
+    const commentIds = collectCommentIds(comments)
+    const scrollToHashTarget = () => {
+      if (window.location.hash.length <= 1) return
+      try {
+        const targetId = decodeURIComponent(window.location.hash.slice(1))
+        if (!commentIds.has(targetId)) return
+        const target = document.getElementById(targetId)
+        target?.scrollIntoView?.({ block: 'start' })
+      } catch {
+        // Ignore malformed percent-encoding in URL hash.
+      }
+    }
+
+    scrollToHashTarget()
+    window.addEventListener('hashchange', scrollToHashTarget)
+    return () => window.removeEventListener('hashchange', scrollToHashTarget)
+  }, [comments])
+
   if (!Array.isArray(comments) || comments.length === 0) {
     return null
   }
