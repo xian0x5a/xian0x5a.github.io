@@ -460,12 +460,17 @@ describe('normalizeComments, normalizeCommentsSync, and edge helpers', () => {
     expect(syncNormalized[0].replies[0].processedBody).toBeNull()
   })
 
-  test('handles edge-case inputs for getCommentMonogram and countComments', () => {
+  test('handles ASCII and Unicode inputs for getCommentMonogram and countComments', () => {
     expect(getCommentMonogram('')).toBe('??')
     expect(getCommentMonogram('', 'AI')).toBe('AI')
     expect(getCommentMonogram('', 'U')).toBe('U')
     expect(getCommentMonogram('Pi')).toBe('PI')
     expect(getCommentMonogram('Claude Monet')).toBe('CM')
+    expect(getCommentMonogram('崔天一')).toBe('崔')
+    expect(getCommentMonogram('𠮷野')).toBe('𠮷')
+    expect(getCommentMonogram('Иван Петров')).toBe('ИП')
+    expect(getCommentMonogram('Émile Zola')).toBe('ÉZ')
+    expect(getCommentMonogram('Élodie')).toBe('ÉL')
     expect(countComments(null)).toBe(0)
   })
 })
@@ -556,8 +561,8 @@ describe('Comments component', () => {
         author: 'Claude Monet',
         handle: '@monet',
         role: 'Author',
-        harness: null,
-        reasoning: null,
+        harness: 'Antigravity',
+        reasoning: 'xhigh',
         family: 'human',
         rawBy: null,
         date: '2026-12-24T22:00:00.000Z',
@@ -617,7 +622,7 @@ describe('Comments component', () => {
     expect(within(humanMetaBar).getByText('Author')).toBeInTheDocument()
     expect(within(humanMetaBar).getByText('Dec 24, 2026')).toHaveAttribute('dateTime', '2026-12-24T22:00:00.000Z')
     expect(within(humanMetaBar).queryByText('AI')).not.toBeInTheDocument()
-    expect(humanMetaBar.querySelector('.metaPill')).toBeNull()
+    expect(within(humanMetaBar).queryByText(/Antigravity|xhigh/)).not.toBeInTheDocument()
     expect(humanArticle.querySelector('em')).toHaveTextContent('note')
 
     // Agent reply: has AI badge with rawBy title, harness/reasoning pill, gemini avatar, and no bottom rawBy text
