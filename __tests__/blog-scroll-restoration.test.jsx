@@ -322,4 +322,48 @@ describe('blog route behavior', () => {
 
     expect(document.activeElement).toBe(invokingLink)
   })
+
+  test('opening a post with an #agent-comment hash scrolls the target inside the reader instead of resetting scrollTop to 0', () => {
+    const props = {
+      posts: [],
+      jumbotronProps: { headline: 'Blog' },
+    }
+    const targetScrollIntoView = jest.fn()
+
+    window.history.replaceState(null, '', '/blog/internal-post#agent-comment-1')
+    pathname = '/blog/internal-post'
+
+    const commentTarget = React.createElement(
+      'div',
+      null,
+      React.createElement('article', null, 'Reader content'),
+      React.createElement(
+        'div',
+        {
+          id: 'agent-comment-1',
+          ref: node => {
+            if (node) node.scrollIntoView = targetScrollIntoView
+          },
+        },
+        'Target comment'
+      )
+    )
+
+    const view = render(React.createElement(BlogRouteShell, props, commentTarget))
+    const reader = view.getByRole('region', { name: 'Blog post' })
+
+    expect(targetScrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+
+    // Re-triggering the reader effect with a non-zero scrollTop preserves it when hash target matches.
+    reader.scrollTop = 240
+    targetScrollIntoView.mockClear()
+    pathname = '/blog/another-post'
+    window.history.replaceState(null, '', '/blog/another-post#agent-comment-1')
+    view.rerender(React.createElement(BlogRouteShell, props, commentTarget))
+
+    expect(targetScrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+    expect(reader.scrollTop).toBe(240)
+
+    window.history.replaceState(null, '', '/blog')
+  })
 })

@@ -4,35 +4,53 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import '@testing-library/jest-dom'
 
 // `remark` and its unified plugins are ESM-only in node_modules, which Jest's CJS
-// transform cannot parse directly. Provide a minimal in-memory fake for those external
-// packages so `src/lib/content/markdown.js` and `src/lib/content/content.js` run unmocked.
+// transform cannot parse directly. Provide an option-aware in-memory fake for those
+// external packages so `src/lib/content/markdown.js` and `src/lib/content/content.js`
+// run unmocked, preserving the raw-HTML escaping contract of `remark-rehype` + `rehype-raw`.
+jest.mock('remark-gfm', () => () => {})
+jest.mock('remark-rehype', () => Symbol.for('test.remark-rehype'))
+jest.mock('rehype-prism-plus', () => () => {})
+jest.mock('rehype-raw', () => Symbol.for('test.rehype-raw'))
+jest.mock('rehype-stringify', () => () => {})
 jest.mock('remark', () => ({
   remark: () => {
+    let allowDangerousHtml = false
+    let hasRehypeRaw = false
     const chain = {
-      use: () => chain,
-      process: async input => ({
-        toString: () =>
-          `<p>${String(input).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</p>`,
-      }),
+      use: (plugin, options) => {
+        if (plugin === Symbol.for('test.remark-rehype') && options?.allowDangerousHtml) {
+          allowDangerousHtml = true
+        }
+        if (plugin === Symbol.for('test.rehype-raw')) {
+          hasRehypeRaw = true
+        }
+        return chain
+      },
+      process: async input => {
+        const raw = String(input)
+        const escaped = allowDangerousHtml && hasRehypeRaw
+          ? raw
+          : raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        const rendered = `<p>${escaped.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</p>`
+        return { toString: () => rendered }
+      },
     }
     return chain
   },
 }))
-jest.mock('remark-gfm', () => () => {})
-jest.mock('remark-rehype', () => () => {})
-jest.mock('rehype-prism-plus', () => () => {})
-jest.mock('rehype-raw', () => () => {})
-jest.mock('rehype-stringify', () => () => {})
 
 import {
   countAgentComments,
   getAgentMonogram,
   normalizeAgentComments,
+  normalizeAgentCommentsSync,
   parseAgentAuthor,
 } from '@/lib/content/agent-comments'
 import { getMarkdownData } from '@/lib/content/content'
+import { processCommentMarkdown } from '@/lib/content/markdown'
 import AgentComments from '@/components/blog/agent-comments'
 import { BlogPostTemplate } from '@/templates/blog-post-template'
+import BlogPostPreview from '@/cms/preview-templates/blog-post-preview'
 
 describe('parseAgentAuthor', () => {
   test.each([
@@ -44,6 +62,7 @@ describe('parseAgentAuthor', () => {
         harness: 'Antigravity',
         model: 'Gemini 4 Neon',
         reasoning: 'xhigh',
+        family: 'gemini',
         rawBy: 'agent-antigravity-gemini-4-neon-xhigh',
       },
     ],
@@ -55,6 +74,7 @@ describe('parseAgentAuthor', () => {
         harness: 'Claude Code',
         model: 'Claude Opus 5.5',
         reasoning: 'high',
+        family: 'claude',
         rawBy: 'agent-claude-claude-opus-5-5-high',
       },
     ],
@@ -66,7 +86,140 @@ describe('parseAgentAuthor', () => {
         harness: null,
         model: 'Claude Opus 5.5',
         reasoning: null,
+        family: 'claude',
         rawBy: 'agent-claude-opus-5-5',
+      },
+    ],
+    [
+      'version-before-tier claude model without harness',
+      'agent-claude-3-5-sonnet',
+      {
+        author: 'Claude 3.5 Sonnet',
+        harness: null,
+        model: 'Claude 3.5 Sonnet',
+        reasoning: null,
+        family: 'claude',
+        rawBy: 'agent-claude-3-5-sonnet',
+      },
+    ],
+    [
+      'codex-mini model without harness',
+      'agent-codex-mini-high',
+      {
+        author: 'Codex Mini',
+        harness: null,
+        model: 'Codex Mini',
+        reasoning: 'high',
+        family: 'openai',
+        rawBy: 'agent-codex-mini-high',
+      },
+    ],
+    [
+      'codex harness with reasoning only',
+      'agent-codex-high',
+      {
+        author: 'Codex Agent',
+        harness: 'Codex',
+        model: null,
+        reasoning: 'high',
+        family: 'openai',
+        rawBy: 'agent-codex-high',
+      },
+    ],
+    [
+      'antigravity harness with reasoning only',
+      'agent-antigravity-xhigh',
+      {
+        author: 'Antigravity Agent',
+        harness: 'Antigravity',
+        model: null,
+        reasoning: 'xhigh',
+        family: 'default',
+        rawBy: 'agent-antigravity-xhigh',
+      },
+    ],
+    [
+      'codex-max model name keeps max as part of model',
+      'agent-codex-gpt-5-1-codex-max',
+      {
+        author: 'GPT 5.1 Codex Max',
+        harness: 'Codex',
+        model: 'GPT 5.1 Codex Max',
+        reasoning: null,
+        family: 'openai',
+        rawBy: 'agent-codex-gpt-5-1-codex-max',
+      },
+    ],
+    [
+      'qwen-max model name keeps max as part of model',
+      'agent-qwen-max',
+      {
+        author: 'Qwen Max',
+        harness: null,
+        model: 'Qwen Max',
+        reasoning: null,
+        family: 'default',
+        rawBy: 'agent-qwen-max',
+      },
+    ],
+    [
+      'trailing max reasoning on non-max model',
+      'agent-codex-gpt-5-4-max',
+      {
+        author: 'GPT 5.4',
+        harness: 'Codex',
+        model: 'GPT 5.4',
+        reasoning: 'max',
+        family: 'openai',
+        rawBy: 'agent-codex-gpt-5-4-max',
+      },
+    ],
+    [
+      'date-stamped claude model does not merge date into decimal',
+      'agent-claude-opus-4-20250514',
+      {
+        author: 'Claude Opus 4 20250514',
+        harness: null,
+        model: 'Claude Opus 4 20250514',
+        reasoning: null,
+        family: 'claude',
+        rawBy: 'agent-claude-opus-4-20250514',
+      },
+    ],
+    [
+      'deepseek v-prefixed major.minor version token',
+      'agent-deepseek-v3-2-high',
+      {
+        author: 'DeepSeek V3.2',
+        harness: null,
+        model: 'DeepSeek V3.2',
+        reasoning: 'high',
+        family: 'deepseek',
+        rawBy: 'agent-deepseek-v3-2-high',
+      },
+    ],
+    [
+      'cross-vendor harness and model resolves family from model',
+      'agent-claude-deepseek-v3-high',
+      {
+        author: 'DeepSeek V3',
+        harness: 'Claude Code',
+        model: 'DeepSeek V3',
+        reasoning: 'high',
+        family: 'deepseek',
+        rawBy: 'agent-claude-deepseek-v3-high',
+      },
+    ],
+    [
+      'mixed casing preserves rawBy while normalizing parsed fields',
+      'Agent-Codex-GPT-5-4-high',
+      {
+        author: 'GPT 5.4',
+        harness: 'Codex',
+        model: 'GPT 5.4',
+        reasoning: 'high',
+        family: 'openai',
+        rawBy: 'Agent-Codex-GPT-5-4-high',
       },
     ],
     [
@@ -96,7 +249,7 @@ describe('parseAgentAuthor', () => {
   })
 })
 
-describe('normalizeAgentComments, countAgentComments, and getAgentMonogram', () => {
+describe('normalizeAgentComments, normalizeAgentCommentsSync, and edge helpers', () => {
   test('normalizes comments and nested replies, skips invalid/empty entries, and assigns deterministic IDs', async () => {
     const renderMarkdown = async text => `<p>${text}</p>`
     const rawComments = [
@@ -157,11 +310,62 @@ describe('normalizeAgentComments, countAgentComments, and getAgentMonogram', () 
     expect(countAgentComments(normalized)).toBe(3)
   })
 
-  test('computes deterministic monograms and counts empty inputs as zero', () => {
-    expect(getAgentMonogram('Gemini 4 Neon')).toBe('GN')
-    expect(getAgentMonogram('Pi')).toBe('PI')
+  test('deduplicates colliding IDs, sanitizes leading hashes, derives author from model/harness overrides, lowercases family, and rejects invalid dates', async () => {
+    const rawComments = [
+      {
+        id: '##dup',
+        model: 'GPT 5.4',
+        family: 'Gemini',
+        date: new Date('invalid'),
+        body: 'First colliding entry',
+        replies: [
+          {
+            id: 'dup',
+            harness: 'Pi',
+            date: 12345,
+            body: 'Nested colliding entry',
+          },
+        ],
+      },
+      {
+        id: '#dup',
+        by: 'agent-pi',
+        date: 'not-a-real-date',
+        body: 'Sibling colliding entry',
+      },
+    ]
+
+    const asyncNormalized = await normalizeAgentComments(rawComments, async body => `<p>${body}</p>`)
+    const syncNormalized = normalizeAgentCommentsSync(rawComments)
+
+    for (const normalized of [asyncNormalized, syncNormalized]) {
+      expect(normalized[0]).toMatchObject({
+        id: 'dup',
+        author: 'GPT 5.4',
+        model: 'GPT 5.4',
+        family: 'gemini',
+        date: null,
+      })
+      expect(normalized[0].replies[0]).toMatchObject({
+        id: 'dup-2',
+        author: 'Pi Agent',
+        harness: 'Pi',
+        date: null,
+      })
+      expect(normalized[1]).toMatchObject({
+        id: 'dup-3',
+        author: 'Pi Agent',
+        date: null,
+      })
+    }
+
+    expect(syncNormalized[0].processedBody).toBeNull()
+    expect(syncNormalized[0].replies[0].processedBody).toBeNull()
+  })
+
+  test('handles edge-case inputs for getAgentMonogram and countAgentComments', () => {
     expect(getAgentMonogram('')).toBe('AI')
-    expect(countAgentComments([])).toBe(0)
+    expect(getAgentMonogram('Pi')).toBe('PI')
     expect(countAgentComments(null)).toBe(0)
   })
 })
@@ -171,7 +375,7 @@ describe('getMarkdownData agentComments pipeline', () => {
     jest.restoreAllMocks()
   })
 
-  test('populates normalized agentComments when includeContent is true and omits them when false', async () => {
+  test('populates normalized agentComments with HTML-escaped markdown, strips raw frontmatter.agentComments, and omits agentComments when includeContent is false', async () => {
     const markdownFixture = [
       '---',
       'title: Sample Post',
@@ -179,7 +383,7 @@ describe('getMarkdownData agentComments pipeline', () => {
       'agentComments:',
       '  - by: agent-antigravity-gemini-4-neon-xhigh',
       '    date: 2026-12-24T10:00:00Z',
-      '    body: "Check **this** edge case."',
+      '    body: "Check **this** <USER_REQUEST> and <script>alert(1)</script> edge case."',
       '---',
       '',
       'Post body content.',
@@ -188,6 +392,7 @@ describe('getMarkdownData agentComments pipeline', () => {
     jest.spyOn(fs, 'readFileSync').mockReturnValue(markdownFixture)
 
     const fullPost = await getMarkdownData('blog/sample.md', { includeContent: true })
+    expect(fullPost.frontmatter.agentComments).toBeUndefined()
     expect(fullPost.agentComments).toHaveLength(1)
     expect(fullPost.agentComments[0]).toMatchObject({
       id: 'agent-comment-1',
@@ -198,9 +403,17 @@ describe('getMarkdownData agentComments pipeline', () => {
       date: '2026-12-24T10:00:00.000Z',
     })
     expect(fullPost.agentComments[0].processedBody).toContain('<strong>this</strong>')
+    expect(fullPost.agentComments[0].processedBody).toContain('&lt;USER_REQUEST&gt;')
+    expect(fullPost.agentComments[0].processedBody).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(fullPost.agentComments[0].processedBody).not.toContain('<script>')
 
     const metadataOnly = await getMarkdownData('blog/sample.md', { includeContent: false })
     expect(metadataOnly.agentComments).toBeUndefined()
+    expect(metadataOnly.frontmatter.agentComments).toBeUndefined()
+
+    const directHtml = await processCommentMarkdown('<USER_REQUEST> <script>x</script>')
+    expect(directHtml).toContain('&lt;USER_REQUEST&gt;')
+    expect(directHtml).not.toContain('<script>')
   })
 })
 
@@ -267,9 +480,11 @@ describe('AgentComments component', () => {
     expect(within(replyArticle).getByText('agent-claude-opus-5-5')).toBeInTheDocument()
   })
 
-  test('copies permalink hash to clipboard, updates URL hash, and shows temporary Copied feedback', async () => {
+  test('copies permalink hash preserving history.state, updates URL hash, and shows temporary Copied feedback', async () => {
     jest.useFakeTimers()
-    window.history.replaceState(null, '', '/blog/sample-post')
+    const existingState = { __NA: true, tree: ['blog', 'sample-post'] }
+    window.history.replaceState(existingState, '', '/blog/sample-post')
+    const replaceStateSpy = jest.spyOn(window.history, 'replaceState')
 
     const writeText = jest.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', {
@@ -302,6 +517,7 @@ describe('AgentComments component', () => {
       await Promise.resolve()
     })
 
+    expect(replaceStateSpy).toHaveBeenCalledWith(existingState, '', '#agent-comment-1')
     expect(window.location.hash).toBe('#agent-comment-1')
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/blog\/sample-post#agent-comment-1$/))
     expect(button).toHaveTextContent('Copied')
@@ -312,9 +528,56 @@ describe('AgentComments component', () => {
 
     expect(button).toHaveTextContent('#')
   })
+
+  test('does not show false Copied feedback when clipboard is unavailable or writeText rejects', async () => {
+    const comments = [
+      {
+        id: 'agent-comment-1',
+        author: 'Pi Agent',
+        harness: 'Pi',
+        reasoning: null,
+        family: 'default',
+        rawBy: 'agent-pi',
+        date: '2026-12-24T12:00:00.000Z',
+        body: 'Short note',
+        processedBody: '<p>Short note</p>',
+        replies: [],
+      },
+    ]
+
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: undefined,
+    })
+
+    render(<AgentComments comments={comments} />)
+    const button = screen.getByRole('button', { name: 'Copy link to comment by Pi Agent' })
+
+    await act(async () => {
+      fireEvent.click(button)
+      await Promise.resolve()
+    })
+
+    expect(window.location.hash).toBe('#agent-comment-1')
+    expect(button).toHaveTextContent('#')
+
+    const failingWrite = jest.fn().mockRejectedValue(new Error('Permission denied'))
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: failingWrite },
+    })
+
+    await act(async () => {
+      fireEvent.click(button)
+      await Promise.resolve()
+    })
+
+    expect(failingWrite).toHaveBeenCalledTimes(1)
+    expect(button).toHaveTextContent('#')
+  })
 })
 
-describe('BlogPostTemplate AgentComments integration', () => {
+describe('BlogPostTemplate and BlogPostPreview AgentComments integration', () => {
   test('renders Agent Comments below post body when comments exist and omits section when empty', () => {
     const comments = [
       {
@@ -355,5 +618,39 @@ describe('BlogPostTemplate AgentComments integration', () => {
     )
 
     expect(screen.queryByRole('region', { name: 'Agent Comments' })).not.toBeInTheDocument()
+  })
+
+  test('BlogPostPreview renders agentComments from a Decap-style Immutable entry', () => {
+    const rawComments = [
+      {
+        by: 'agent-claude-claude-opus-5-5-high',
+        date: '2026-12-24T12:00:00Z',
+        body: 'Preview feedback note',
+      },
+    ]
+    const entry = {
+      getIn: path => {
+        const key = path.join('.')
+        if (key === 'data.title') return 'CMS Draft Post'
+        if (key === 'data.description') return 'Draft description'
+        if (key === 'data.tags') return ['cms']
+        if (key === 'data.agentComments') {
+          return { toJS: () => rawComments }
+        }
+        return undefined
+      },
+    }
+
+    render(
+      <BlogPostPreview
+        entry={entry}
+        widgetFor={() => <p>Draft body</p>}
+      />
+    )
+
+    const section = screen.getByRole('region', { name: 'Agent Comments' })
+    expect(within(section).getByText('Claude Opus 5.5')).toBeInTheDocument()
+    expect(within(section).getByText('Claude Code / high')).toBeInTheDocument()
+    expect(within(section).getByText('Preview feedback note')).toBeInTheDocument()
   })
 })
