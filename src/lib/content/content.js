@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
 import processMarkdown from './markdown'
+import { normalizeAgentComments } from './agent-comments'
 
 const contentDirectory = path.join(process.cwd(), 'content')
 
@@ -26,6 +27,7 @@ export async function getMarkdownData(filename, options = {}) {
     if (includeContent) {
       result.content = content
       result.processedContent = await processMarkdown(content)
+      result.agentComments = await normalizeAgentComments(data?.agentComments, processMarkdown)
     }
 
     return result

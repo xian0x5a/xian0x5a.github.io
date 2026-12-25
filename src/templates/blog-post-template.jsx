@@ -9,6 +9,7 @@ import Image from "next/image"
 import { makeStyles } from "@mui/styles"
 import { useTheme, useMediaQuery } from "@mui/material"
 import { calcViewportHeight } from "../lib/dom/viewport"
+import AgentComments from "../components/blog/agent-comments"
 
 export const useStyles = makeStyles({
   taglist: {
@@ -65,6 +66,7 @@ export function BlogPostTemplate({
   helmet,
   featuredImage = null,
   includeBackButton = true,
+  agentComments = [],
 }) {
   const ContentElem = typeof content === "object" ? content : null
   const theme = useTheme()
@@ -153,6 +155,7 @@ export function BlogPostTemplate({
               ))}
           </div>
         </Paper>
+        <AgentComments comments={agentComments} />
         {includeBackButton && <BackToList />}
         {tags && includeBackButton && tags.length ? (
           <div style={{ marginTop: `4rem` }}>

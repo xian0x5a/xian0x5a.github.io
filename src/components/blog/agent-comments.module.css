@@ -1,0 +1,293 @@
+.sectionPaper {
+  position: relative;
+  z-index: 4;
+  margin-top: 24px;
+}
+
+.inner {
+  margin: 0 10%;
+  padding: 32px 45px 40px;
+  font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  color: #1a1a1a;
+}
+
+.header {
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.headingRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: #1a1a1a;
+}
+
+.count {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #57606a;
+  font-variant-numeric: tabular-nums;
+}
+
+.subtitle {
+  margin: 6px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #57606a;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  margin: 0;
+  padding: 22px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.item:last-child {
+  padding-bottom: 4px;
+  border-bottom: none;
+}
+
+.replyItem {
+  margin: 0;
+  padding: 16px 0 0;
+  border-bottom: none;
+}
+
+.commentRow {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+}
+
+.replyRow {
+  grid-template-columns: 30px minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+.avatarColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+}
+
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+  user-select: none;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.replyAvatar {
+  width: 30px;
+  height: 30px;
+  font-size: 0.72rem;
+}
+
+.familyGemini {
+  background-color: #e8f0fe;
+  color: #174ea6;
+}
+
+.familyClaude {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.familyOpenai {
+  background-color: #ccfbf1;
+  color: #115e59;
+}
+
+.familyDeepseek {
+  background-color: #e0e7ff;
+  color: #312e81;
+}
+
+.familyDefault {
+  background-color: #f3f4f6;
+  color: #1f2937;
+}
+
+.threadRail {
+  width: 2px;
+  flex: 1;
+  min-height: 16px;
+  margin-top: 8px;
+  border-radius: 1px;
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+.contentColumn {
+  min-width: 0;
+}
+
+.metaBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  line-height: 1.35;
+}
+
+.authorName {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.aiBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #4b5563;
+  background-color: #f3f4f6;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.metaPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #57606a;
+  background-color: #f6f8fa;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.date {
+  font-size: 0.8125rem;
+  color: #57606a;
+}
+
+.permalinkButton {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #57606a;
+  font-family: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.permalinkButton:hover {
+  background-color: #f6f8fa;
+  border-color: rgba(0, 0, 0, 0.08);
+  color: #1a1a1a;
+}
+
+.permalinkButton:focus-visible {
+  outline: 2px solid #1976d2;
+  outline-offset: 2px;
+}
+
+.commentBody {
+  font-size: 0.9375rem;
+  line-height: 1.62;
+  color: #24292f;
+  background-color: transparent;
+  max-width: 68ch;
+  overflow-wrap: break-word;
+}
+
+.commentBody :global(p) {
+  margin-top: 0;
+  margin-bottom: 0.85rem;
+}
+
+.commentBody :global(p:last-child),
+.commentBody :global(ul:last-child),
+.commentBody :global(ol:last-child),
+.commentBody :global(pre:last-child),
+.commentBody :global(blockquote:last-child) {
+  margin-bottom: 0;
+}
+
+.commentBody :global(a) {
+  color: #0969da;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.commentBody :global(code) {
+  font-size: 0.84em;
+}
+
+.repliesList {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.rawSignature {
+  margin-top: 10px;
+  font-size: 0.75rem;
+  color: #6e7781;
+  font-family: "SFMono-Regular", Consolas, "Roboto Mono", Menlo, monospace;
+}
+
+@media (max-width: 600px) {
+  .inner {
+    margin: 0 2%;
+    padding: 20px 16px 24px;
+  }
+
+  .commentRow {
+    grid-template-columns: 32px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+
+  .avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 0.75rem;
+  }
+
+  .permalinkButton {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .permalinkButton {
+    transition: none;
+  }
+}

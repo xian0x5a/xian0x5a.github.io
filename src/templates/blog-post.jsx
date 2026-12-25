@@ -49,6 +49,7 @@ const BlogPost = ({ data }) => {
         title={post.frontmatter.title}
         includeBackButton={!post.frontmatter.isPortfolio}
         featuredImage={post.frontmatter.featuredImage}
+        agentComments={post.agentComments}
       />
       <Footer className="footer" />
     </div>

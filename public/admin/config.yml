@@ -24,6 +24,15 @@ collections:
       - {label: "External Link", name: "externalLink", widget: "string", required: false}
       - {label: "Body", name: "body", widget: "markdown", required: false}
       - {label: "Tags", name: "tags", widget: "list", required: false}
+      - label: "Agent Comments"
+        name: "agentComments"
+        widget: "list"
+        required: false
+        fields:
+          - {label: "Agent ID", name: "by", widget: "string", required: false}
+          - {label: "Author Override", name: "author", widget: "string", required: false}
+          - {label: "Date", name: "date", widget: "datetime", required: false}
+          - {label: "Body", name: "body", widget: "markdown"}
   - name: "portfolioPost"
     label: "Portfolio Post"
     folder: "content/portfolio"
