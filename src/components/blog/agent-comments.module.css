@@ -224,7 +224,6 @@
   line-height: 1.62;
   color: #24292f;
   background-color: transparent;
-  max-width: 68ch;
   overflow-wrap: break-word;
 }
 
@@ -233,7 +232,6 @@
   font-size: 0.9375rem;
   line-height: 1.62;
   color: #24292f;
-  max-width: 68ch;
   white-space: pre-line;
   overflow-wrap: break-word;
 }

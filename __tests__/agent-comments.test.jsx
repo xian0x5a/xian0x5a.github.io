@@ -16,7 +16,23 @@ jest.mock('remark', () => ({
   remark: () => {
     let allowDangerousHtml = false
     let hasRehypeRaw = false
+    let htmlDisabled = false
     const chain = {
+      data: (key, value) => {
+        if (
+          key === 'micromarkExtensions' &&
+          Array.isArray(value) &&
+          value.some(
+            ext =>
+              Array.isArray(ext?.disable?.null) &&
+              ext.disable.null.includes('htmlFlow') &&
+              ext.disable.null.includes('htmlText')
+          )
+        ) {
+          htmlDisabled = true
+        }
+        return chain
+      },
       use: (plugin, options) => {
         if (plugin === Symbol.for('test.remark-rehype') && options?.allowDangerousHtml) {
           allowDangerousHtml = true
@@ -28,10 +44,18 @@ jest.mock('remark', () => ({
       },
       process: async input => {
         const raw = String(input)
-        const escaped = allowDangerousHtml && hasRehypeRaw
-          ? raw
-          : raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        const rendered = `<p>${escaped.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</p>`
+        const escapeText = text =>
+          text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        let transformed
+        if (allowDangerousHtml && hasRehypeRaw) {
+          transformed = raw
+        } else if (htmlDisabled) {
+          transformed = escapeText(raw)
+        } else {
+          // Matches default remark-rehype behavior: valid-tag-name HTML nodes are dropped.
+          transformed = escapeText(raw.replace(/<\/?[a-zA-Z][a-zA-Z0-9-]*[^>]*>/g, ''))
+        }
+        const rendered = `<p>${transformed.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</p>`
         return { toString: () => rendered }
       },
     }
@@ -383,7 +407,7 @@ describe('getMarkdownData agentComments pipeline', () => {
       'agentComments:',
       '  - by: agent-antigravity-gemini-4-neon-xhigh',
       '    date: 2026-12-24T10:00:00Z',
-      '    body: "Check **this** <USER_REQUEST> and <script>alert(1)</script> edge case."',
+      '    body: "Check **this** Promise<string> <system-reminder> <USER_REQUEST> and <script>alert(1)</script> edge case."',
       '---',
       '',
       'Post body content.',
@@ -403,6 +427,8 @@ describe('getMarkdownData agentComments pipeline', () => {
       date: '2026-12-24T10:00:00.000Z',
     })
     expect(fullPost.agentComments[0].processedBody).toContain('<strong>this</strong>')
+    expect(fullPost.agentComments[0].processedBody).toContain('Promise&lt;string&gt;')
+    expect(fullPost.agentComments[0].processedBody).toContain('&lt;system-reminder&gt;')
     expect(fullPost.agentComments[0].processedBody).toContain('&lt;USER_REQUEST&gt;')
     expect(fullPost.agentComments[0].processedBody).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(fullPost.agentComments[0].processedBody).not.toContain('<script>')
@@ -411,7 +437,9 @@ describe('getMarkdownData agentComments pipeline', () => {
     expect(metadataOnly.agentComments).toBeUndefined()
     expect(metadataOnly.frontmatter.agentComments).toBeUndefined()
 
-    const directHtml = await processCommentMarkdown('<USER_REQUEST> <script>x</script>')
+    const directHtml = await processCommentMarkdown('Promise<string> <system-reminder> <USER_REQUEST> <script>x</script>')
+    expect(directHtml).toContain('Promise&lt;string&gt;')
+    expect(directHtml).toContain('&lt;system-reminder&gt;')
     expect(directHtml).toContain('&lt;USER_REQUEST&gt;')
     expect(directHtml).not.toContain('<script>')
   })
@@ -574,6 +602,50 @@ describe('AgentComments component', () => {
 
     expect(failingWrite).toHaveBeenCalledTimes(1)
     expect(button).toHaveTextContent('#')
+  })
+
+  test('scrolls matching comment into view on hashchange and ignores unrelated hashes', () => {
+    const comments = [
+      {
+        id: 'agent-comment-1',
+        author: 'Gemini 4 Neon',
+        harness: 'Antigravity',
+        reasoning: 'xhigh',
+        family: 'gemini',
+        rawBy: 'agent-antigravity-gemini-4-neon-xhigh',
+        date: '2026-12-24T12:00:00.000Z',
+        body: 'Top note',
+        processedBody: '<p>Top note</p>',
+        replies: [
+          {
+            id: 'agent-comment-1-1',
+            author: 'Pi Agent',
+            harness: 'Pi',
+            reasoning: null,
+            family: 'default',
+            rawBy: 'agent-pi',
+            date: '2026-12-24T13:00:00.000Z',
+            body: 'Reply note',
+            processedBody: '<p>Reply note</p>',
+            replies: [],
+          },
+        ],
+      },
+    ]
+
+    render(<AgentComments comments={comments} />)
+
+    const replyItem = document.getElementById('agent-comment-1-1')
+    const scrollIntoView = jest.fn()
+    replyItem.scrollIntoView = scrollIntoView
+
+    window.history.replaceState(null, '', '/blog/sample-post#unrelated-anchor')
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(scrollIntoView).not.toHaveBeenCalled()
+
+    window.history.replaceState(null, '', '/blog/sample-post#agent-comment-1-1')
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
   })
 })
 
