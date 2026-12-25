@@ -33,7 +33,7 @@ collections:
           - {label: "Author", name: "author", widget: "string", required: false}
           - {label: "Role", name: "role", widget: "string", required: false}
           - {label: "Handle", name: "handle", widget: "string", required: false}
-          - {label: "Agent ID", name: "by", widget: "string", required: false}
+          - {label: "Agent ID", name: "by", widget: "string", required: false, hint: "Prefix with agent-, e.g. agent-antigravity-gemini-4-neon-xhigh"}
           - {label: "Date", name: "date", widget: "datetime", required: false}
           - {label: "Body", name: "body", widget: "markdown"}
           - label: "Replies"
@@ -45,7 +45,7 @@ collections:
               - {label: "Author", name: "author", widget: "string", required: false}
               - {label: "Role", name: "role", widget: "string", required: false}
               - {label: "Handle", name: "handle", widget: "string", required: false}
-              - {label: "Agent ID", name: "by", widget: "string", required: false}
+              - {label: "Agent ID", name: "by", widget: "string", required: false, hint: "Prefix with agent-, e.g. agent-antigravity-gemini-4-neon-xhigh"}
               - {label: "Date", name: "date", widget: "datetime", required: false}
               - {label: "Body", name: "body", widget: "markdown"}
   - name: "portfolioPost"

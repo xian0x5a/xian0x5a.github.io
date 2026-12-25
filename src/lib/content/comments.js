@@ -204,21 +204,34 @@ export function parseAgentAuthor(rawBy) {
   }
 }
 
+const WIDE_SCRIPT_PATTERN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+
 export function getCommentMonogram(author = '', fallback = '??') {
   const words = String(author)
-    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .trim()
     .split(/\s+/)
     .filter(Boolean)
 
   if (words.length === 0) return fallback
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
-
-  const alphaWords = words.filter(word => /[a-zA-Z]/.test(word))
-  if (alphaWords.length >= 2) {
-    return (alphaWords[0][0] + alphaWords[alphaWords.length - 1][0]).toUpperCase()
+  if (words.length === 1) {
+    const chars = Array.from(words[0])
+    if (WIDE_SCRIPT_PATTERN.test(chars[0])) {
+      return chars[0]
+    }
+    return chars.slice(0, 2).join('').toUpperCase()
   }
-  return (words[0][0] + words[1][0]).toUpperCase()
+
+  const letterWords = words.filter(word => /\p{L}/u.test(word))
+  const pair = letterWords.length >= 2
+    ? [letterWords[0], letterWords[letterWords.length - 1]]
+    : [words[0], words[1]]
+  const firstChar = Array.from(pair[0])[0]
+  const lastChar = Array.from(pair[1])[0]
+  if (WIDE_SCRIPT_PATTERN.test(firstChar) || WIDE_SCRIPT_PATTERN.test(lastChar)) {
+    return firstChar
+  }
+  return `${firstChar}${lastChar}`.toUpperCase()
 }
 
 export function countComments(comments) {
