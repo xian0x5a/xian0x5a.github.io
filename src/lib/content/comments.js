@@ -348,35 +348,6 @@ function buildCommentBase(item, idPrefix, seq, usedIds) {
   }
 }
 
-export function normalizeCommentsSync(rawComments, idPrefix = 'comment', usedIds = new Set()) {
-  if (!Array.isArray(rawComments) || rawComments.length === 0) {
-    return []
-  }
-
-  const normalized = []
-  let seq = 0
-
-  for (const item of rawComments) {
-    if (!item || typeof item !== 'object') continue
-    if (typeof item.body !== 'string' || !item.body.trim()) continue
-
-    seq += 1
-    const base = buildCommentBase(item, idPrefix, seq, usedIds)
-    if (!base) continue
-    const replies = Array.isArray(item.replies)
-      ? normalizeCommentsSync(item.replies, base.id, usedIds)
-      : []
-
-    normalized.push({
-      ...base,
-      processedBody: null,
-      replies,
-    })
-  }
-
-  return normalized
-}
-
 export async function normalizeComments(rawComments, renderMarkdown, idPrefix = 'comment', usedIds = new Set()) {
   if (!Array.isArray(rawComments) || rawComments.length === 0) {
     return []

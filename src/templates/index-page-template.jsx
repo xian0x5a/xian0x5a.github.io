@@ -10,17 +10,6 @@ import AboutWidget from "../components/widgets/about-widget"
 import BlogWidget from "../components/widgets/blog-widget"
 import Footer from "../components/footer/footer"
 
-export function IndexPagePreview({ jumbotronProps }) {
-  return (
-    <div>
-      <HeaderContainer
-        headerProps={{ color: "white", position: "absolute" }}
-        jumbotronProps={jumbotronProps}
-      />
-    </div>
-  )
-}
-
 export function IndexPageTemplate({ jumbotronProps, blogPosts, portfolioItems }) {
   return (
     <PageContainer>

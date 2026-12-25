@@ -12,15 +12,6 @@ import Footer from "../components/footer/footer"
 import ParallaxSection from "../components/sections/parallax-section"
 import { calcViewportHeight } from "../lib/dom/viewport"
 
-function BlogPagePreview({ jumbotronProps }) {
-  return (
-    <HeaderContainer
-      headerProps={{ color: "white", position: "absolute" }}
-      jumbotronProps={jumbotronProps}
-    />
-  )
-}
-
 function BlogPageFrame({
   jumbotronProps,
   children,
@@ -108,4 +99,4 @@ function BlogPostsSection({ posts }) {
   )
 }
 
-export { BlogPageFrame, BlogPagePreview, BlogPostsSection }
+export { BlogPageFrame, BlogPostsSection }

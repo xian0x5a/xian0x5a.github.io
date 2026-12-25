@@ -7,17 +7,6 @@ import PageContainer, { SectionTypes } from "../components/page-scroll/container
 import Section from "../components/page-scroll/section"
 import BubbleTank from "../components/bubbles/bubble-tank"
 
-export function AboutPagePreview({ jumbotronProps }) {
-  return (
-    <div>
-      <HeaderContainer
-        headerProps={{ color: "white", position: "absolute" }}
-        jumbotronProps={jumbotronProps}
-      />
-    </div>
-  )
-}
-
 export function AboutPageTemplate({ jumbotronProps, facts }) {
   const tileData = []
   tileData.length = 20

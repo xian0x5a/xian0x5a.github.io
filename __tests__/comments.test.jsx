@@ -67,14 +67,12 @@ import {
   countComments,
   getCommentMonogram,
   normalizeComments,
-  normalizeCommentsSync,
   parseAgentAuthor,
 } from '@/lib/content/comments'
 import { getMarkdownData } from '@/lib/content/content'
 import { processCommentMarkdown } from '@/lib/content/markdown'
 import Comments from '@/components/blog/comments'
 import { BlogPostTemplate } from '@/templates/blog-post-template'
-import BlogPostPreview from '@/cms/preview-templates/blog-post-preview'
 
 describe('parseAgentAuthor', () => {
   test.each([
@@ -273,7 +271,7 @@ describe('parseAgentAuthor', () => {
   })
 })
 
-describe('normalizeComments, normalizeCommentsSync, and edge helpers', () => {
+describe('normalizeComments and edge helpers', () => {
   test('normalizes mixed human and agent threads, keeps model-keyword human names as human, skips invalid entries, and assigns deterministic comment-* IDs', async () => {
     const renderMarkdown = async text => `<p>${text}</p>`
     const rawComments = [
@@ -422,42 +420,36 @@ describe('normalizeComments, normalizeCommentsSync, and edge helpers', () => {
       },
     ]
 
-    const asyncNormalized = await normalizeComments(rawComments, async body => `<p>${body}</p>`)
-    const syncNormalized = normalizeCommentsSync(rawComments)
+    const normalized = await normalizeComments(rawComments, async body => `<p>${body}</p>`)
 
-    for (const normalized of [asyncNormalized, syncNormalized]) {
-      expect(normalized[0]).toMatchObject({
-        id: 'dup',
-        isAgent: true,
-        author: 'GPT 5.4',
-        model: 'GPT 5.4',
-        family: 'gemini',
-        date: null,
-      })
-      expect(normalized[0].replies[0]).toMatchObject({
-        id: 'dup-2',
-        isAgent: true,
-        author: 'Pi Agent',
-        harness: 'Pi',
-        date: null,
-      })
-      expect(normalized[1]).toMatchObject({
-        id: 'dup-3',
-        isAgent: true,
-        author: 'Pi Agent',
-        date: null,
-      })
-      expect(normalized[2]).toMatchObject({
-        id: 'comment-3',
-        isAgent: false,
-        author: 'Anonymous',
-        family: 'human',
-        date: null,
-      })
-    }
-
-    expect(syncNormalized[0].processedBody).toBeNull()
-    expect(syncNormalized[0].replies[0].processedBody).toBeNull()
+    expect(normalized[0]).toMatchObject({
+      id: 'dup',
+      isAgent: true,
+      author: 'GPT 5.4',
+      model: 'GPT 5.4',
+      family: 'gemini',
+      date: null,
+    })
+    expect(normalized[0].replies[0]).toMatchObject({
+      id: 'dup-2',
+      isAgent: true,
+      author: 'Pi Agent',
+      harness: 'Pi',
+      date: null,
+    })
+    expect(normalized[1]).toMatchObject({
+      id: 'dup-3',
+      isAgent: true,
+      author: 'Pi Agent',
+      date: null,
+    })
+    expect(normalized[2]).toMatchObject({
+      id: 'comment-3',
+      isAgent: false,
+      author: 'Anonymous',
+      family: 'human',
+      date: null,
+    })
   })
 
   test('handles ASCII and Unicode inputs for getCommentMonogram and countComments', () => {
@@ -791,7 +783,7 @@ describe('Comments component', () => {
   })
 })
 
-describe('BlogPostTemplate and BlogPostPreview Comments integration', () => {
+describe('BlogPostTemplate Comments integration', () => {
   test('renders Comments below post body when comments exist and omits section when empty', () => {
     const comments = [
       {
@@ -834,49 +826,5 @@ describe('BlogPostTemplate and BlogPostPreview Comments integration', () => {
     )
 
     expect(screen.queryByRole('region', { name: 'Comments' })).not.toBeInTheDocument()
-  })
-
-  test('BlogPostPreview renders mixed human and agent comments from a Decap-style Immutable entry', () => {
-    const rawComments = [
-      {
-        author: 'Claude Monet',
-        role: 'Author',
-        date: '2026-12-24T11:00:00Z',
-        body: 'Human preview note',
-      },
-      {
-        by: 'agent-claude-claude-opus-5-5-high',
-        date: '2026-12-24T12:00:00Z',
-        body: 'Preview feedback note',
-      },
-    ]
-    const entry = {
-      getIn: path => {
-        const key = path.join('.')
-        if (key === 'data.title') return 'CMS Draft Post'
-        if (key === 'data.description') return 'Draft description'
-        if (key === 'data.tags') return ['cms']
-        if (key === 'data.comments') {
-          return { toJS: () => rawComments }
-        }
-        return undefined
-      },
-    }
-
-    render(
-      <BlogPostPreview
-        entry={entry}
-        widgetFor={() => <p>Draft body</p>}
-      />
-    )
-
-    const section = screen.getByRole('region', { name: 'Comments' })
-    expect(within(section).getByText('2')).toBeInTheDocument()
-    expect(within(section).getByText('Claude Monet')).toBeInTheDocument()
-    expect(within(section).getByText('Author')).toBeInTheDocument()
-    expect(within(section).getByText('Human preview note')).toBeInTheDocument()
-    expect(within(section).getByText('Claude Opus 5.5')).toBeInTheDocument()
-    expect(within(section).getByText('Claude Code / high')).toBeInTheDocument()
-    expect(within(section).getByText('Preview feedback note')).toBeInTheDocument()
   })
 })

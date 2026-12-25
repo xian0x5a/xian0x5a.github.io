@@ -7,7 +7,6 @@
 
 .DS_Store
 
-.netlify/
 .next/
 next-env.d.ts
 out/
@@ -89,9 +88,6 @@ yarn-error.log
 # Yarn Integrity file
 .yarn-integrity
 
-# Local Netlify folder
-.netlify
-
 #
 **/chatbot/doc_dir/
 **/.cache/
@@ -99,9 +95,5 @@ yarn-error.log
 
 # typescript
 *.tsbuildinfo
-
-# Decap CMS
-public/admin/cms.bundle.js
-public/admin/cms.bundle.js.map
 
 __pycache__/
