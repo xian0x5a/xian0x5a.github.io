@@ -15,9 +15,12 @@ const processor = remark()
   })
   .use(rehypeStringify)
 
-// Agent comments disallow raw HTML so angle-bracket tokens like <USER_REQUEST>
-// stay safely escaped while standard GFM markdown still renders.
+// Agent comments disable CommonMark htmlFlow/htmlText so angle-bracket tokens
+// like `Promise<string>`, `<system-reminder>`, or `<script>` are escaped as text
+// rather than silently dropped or parsed as raw HTML, while GFM markdown and
+// `<https://...>` autolinks still render.
 const commentProcessor = remark()
+  .data('micromarkExtensions', [{ disable: { null: ['htmlFlow', 'htmlText'] } }])
   .use(remarkGfm)
   .use(remarkRehype)
   .use(rehypePrismPlus, {
